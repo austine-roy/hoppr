@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { homedir } from "node:os";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import nodemailer from "nodemailer";
 import { view, change } from "./campus.js";
@@ -54,6 +54,29 @@ export function auth(env) {
         ? { user: env.SMTP_USER, pass: env.SMTP_PASS }
         : undefined,
     });
+  function sender() {
+    if (mail) return { transport: mail, from: env.SMTP_FROM };
+    if (testing) return null;
+    try {
+      const { user, pass } = JSON.parse(
+        readFileSync(join(dir, "gmail.json"), "utf8"),
+      );
+      return {
+        from: { name: "Hoppr", address: user },
+        transport: nodemailer.createTransport({
+          host: "smtp.gmail.com",
+          port: 465,
+          secure: true,
+          auth: { user, pass },
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 15000,
+        }),
+      };
+    } catch {
+      return null;
+    }
+  }
   const limits = new Map();
   function limit(key, count, duration) {
     const now = Date.now();
@@ -146,7 +169,8 @@ export function auth(env) {
       sql("DELETE FROM sessions WHERE expires<=?").run(now);
       sql("DELETE FROM codes WHERE expires<=?").run(now);
       if (path === "/code") {
-        if (!mail)
+        const smtp = sender();
+        if (!smtp)
           fail(
             503,
             "Email delivery is not configured. Ask the Hoppr administrator to connect SMTP or explore the demo.",
@@ -160,8 +184,8 @@ export function auth(env) {
           now + 600000,
         );
         try {
-          await mail.sendMail({
-            from: env.SMTP_FROM,
+          await smtp.transport.sendMail({
+            from: smtp.from,
             to: email,
             subject: "Your Hoppr verification code",
             text:

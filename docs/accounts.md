@@ -1,6 +1,15 @@
 # College accounts and SMTP
 
-Copy `.env.example` to `.env.local`. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM using a sender authorized by your mail provider. Use port 587 with STARTTLS or 465 with implicit TLS. Restart the server. Keep these values out of source control. Never use VITE_ prefixes for secrets.
+## Gmail on a local computer
+
+1. Enable two-step verification on the Gmail sender account and [create an app password](https://myaccount.google.com/apppasswords) for Hoppr. Some managed accounts restrict this option. See [Google’s app password guide](https://support.google.com/accounts/answer/185833).
+2. After `npm ci`, run `npm run smtp:setup` in a private Terminal window. On macOS you can also open **Set up Gmail.command**. Enter the sender email and the app password at the hidden prompt.
+3. The setup checks Gmail authentication over TLS on port 465 before saving credentials in `~/.hoppr/gmail.json`. This is a local plaintext file with owner-only permissions. Keep it private. Revoke the app password in your Google account and remove this file when retiring the setup.
+4. Select **Sign up** in Hoppr and enter a college mailbox you control. Check the inbox and spam folder for a six-digit code. Successful SMTP authentication alone does not confirm inbox delivery.
+
+## Other SMTP providers
+
+Explicit SMTP host and sender settings take precedence over the Gmail setup. Copy `.env.example` to `.env.local`. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM using a sender authorized by your mail provider. Use port 587 with STARTTLS or 465 with implicit TLS. Restart the server. Keep these values out of source control. Never use VITE_ prefixes for secrets.
 
 The allowed email domain defaults to rajagiri.edu.in. Set COLLEGE_DOMAIN before registration if the institution uses a different student domain. Domain membership verifies mailbox access only. Student status, department and year are self-reported. No student directory is connected.
 

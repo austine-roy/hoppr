@@ -7,7 +7,8 @@
     "test": "node auth-test.mjs && node check.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "smtp:setup": "node gmail-setup.mjs"
   },
   "keywords": [],
   "author": "",
