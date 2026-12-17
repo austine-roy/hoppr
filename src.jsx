@@ -1318,9 +1318,9 @@ function App({ account, logout, expired }) {
                   <input
                     required
                     type="email"
-                    pattern=".+@rajagiritech[.]edu[.]in"
+                    pattern=".+@rajagiri[.]edu[.]in"
                     name="email"
-                    placeholder="student@rajagiritech.edu.in"
+                    placeholder="student@rajagiri.edu.in"
                   />
                 </label>
                 <label>

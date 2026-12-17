@@ -37,7 +37,7 @@ export function auth(env) {
  CREATE TABLE IF NOT EXISTS network(id INTEGER PRIMARY KEY,version INTEGER,data TEXT);
  INSERT OR IGNORE INTO network VALUES(1,0,'{"people":[],"rides":[],"requests":[],"alerts":[]}');`);
   const sql = (s) => db.prepare(s);
-  const domain = (env.COLLEGE_DOMAIN || "rajagiritech.edu.in").toLowerCase();
+  const domain = (env.COLLEGE_DOMAIN || "rajagiri.edu.in").toLowerCase();
   const port = Number(env.SMTP_PORT || 587);
   const mail =
     env.SMTP_HOST &&

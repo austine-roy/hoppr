@@ -6,7 +6,7 @@ Object.assign(process.env, {
   HOPPR_DB: ":memory:",
   SMTP_HOST: "test.invalid",
   SMTP_FROM: "noreply@test.invalid",
-  COLLEGE_DOMAIN: "rajagiritech.edu.in",
+  COLLEGE_DOMAIN: "rajagiri.edu.in",
 });
 let code;
 nodemailer.createTransport = () => ({
@@ -28,7 +28,7 @@ try {
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).last().click();
   const fill = (name, value) => p.locator('[name="' + name + '"]').fill(value);
-  const email = "test@rajagiritech.edu.in",
+  const email = "test@rajagiri.edu.in",
     password = "example-only-password";
   assert.equal((await fetch(url + "/api/campus")).status, 401);
   await p.getByText("Welcome back").waitFor();
