@@ -16,3 +16,9 @@ The allowed email domain defaults to rajagiri.edu.in. Set COLLEGE_DOMAIN before 
 Select Sign up, enter your college email and use the emailed code within ten minutes. Codes expire after five wrong attempts. Resend is limited to once per minute. Forgot password uses the same email challenge. Successful password reset invalidates existing sessions. Without a configured sender the server refuses to issue codes. Tests intercept the mail transport and use an isolated in-memory database.
 
 Campus accounts and rides persist in ~/.hoppr/accounts.sqlite, separate from demo data. A new campus starts empty. Use the profile menu to log out. The application is configured for local development. Before hosting, use a production server with HTTPS, set HOPPR_SECURE=true, disable the shared demo API and review access controls, data retention and rate limits.
+
+## Local sign-up without email
+
+After installing dependencies, double-click **Start Hoppr.command** on macOS or run `npm run local`. Open http://127.0.0.1:5174 and select **Sign up**. Use a fictional address such as `student@rajagiri.edu.in`, choose **Generate test code**, and enter the displayed number. Use a test password only.
+
+This mode simulates mailbox access for sign-up and password reset. Anyone using this local mode can reset a local test account. Its accounts and trips stay in `~/.hoppr/local-test.sqlite`. They cannot be used on the regular server. Keep the Terminal window open while using Hoppr. Press Control+C to stop it. Map tiles still require an internet connection.

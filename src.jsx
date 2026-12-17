@@ -145,7 +145,7 @@ function Location({ name, value, change, optional = false }) {
     </select>
   );
 }
-function App({ account, logout, expired }) {
+function App({ local, account, logout, expired }) {
   const [dark, setDark] = state(
     document.documentElement.dataset.theme === "dark",
   );
@@ -478,6 +478,11 @@ function App({ account, logout, expired }) {
   };
   return (
     <>
+      {local && (
+        <div className="localBanner">
+          Local test mode · Email verification simulated
+        </div>
+      )}
       <header>
         <div className="wrap row">
           <button className="logo" onClick={() => go(false)}>
@@ -777,7 +782,11 @@ function App({ account, logout, expired }) {
       </main>
       <footer className="wrap">
         {account ? (
-          "Hoppr · RSET · College email verified"
+          local ? (
+            "Hoppr · Local test account"
+          ) : (
+            "Hoppr · RSET · College email verified"
+          )
         ) : (
           <>
             Hoppr · RSET demo · Sample rides and profiles{" "}
@@ -1223,7 +1232,8 @@ function App({ account, logout, expired }) {
                 <Person p={me} />
                 <p>
                   {account
-                    ? account.email + " · Email verified"
+                    ? account.email +
+                      (local ? " · Local test account" : " · Email verified")
                     : "RSET · Demo student account"}
                 </p>
                 <button

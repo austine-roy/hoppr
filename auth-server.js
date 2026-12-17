@@ -24,12 +24,14 @@ const derive = (pass, salt) =>
 const fail = (status, message) => {
   throw Object.assign(Error(message), { status });
 };
-export function auth(env) {
+export function auth(env, local = false) {
   const dir = join(homedir(), ".hoppr");
   const testing = env.HOPPR_DB === ":memory:";
   if (!testing) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(
-    testing ? ":memory:" : join(dir, "accounts.sqlite"),
+    testing
+      ? ":memory:"
+      : join(dir, local ? "local-test.sqlite" : "accounts.sqlite"),
   );
   db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,salt TEXT,digest BLOB);
  CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
@@ -92,6 +94,14 @@ export function auth(env) {
     res.setHeader("Content-Type", "application/json");
     const send = (v) => res.end(JSON.stringify(v));
     try {
+      if (
+        local &&
+        (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+          req.socket.remoteAddress,
+        ) ||
+          !/^127[.]0[.]0[.]1(:[0-9]+)?$/.test(req.headers.host))
+      )
+        fail(403, "Local testing only");
       const path = req.url,
         post = req.method === "POST";
       if (
@@ -114,7 +124,11 @@ export function auth(env) {
       }
       const v = JSON.parse(body || "{}");
       const key = hash(
-        req.headers.cookie?.match(/(?:^|; *)hoppr=([a-f0-9]{64})/)?.[1] || "",
+        req.headers.cookie?.match(
+          local
+            ? /(?:^|; *)hoppr_test=([a-f0-9]{64})/
+            : /(?:^|; *)hoppr=([a-f0-9]{64})/,
+        )?.[1] || "",
       );
       const now = Date.now();
       const user = sql(
@@ -123,7 +137,7 @@ export function auth(env) {
       const cookie = (value, age) =>
         res.setHeader(
           "Set-Cookie",
-          "hoppr=" +
+          (local ? "hoppr_test=" : "hoppr=") +
             value +
             "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
             age +
@@ -131,7 +145,7 @@ export function auth(env) {
               ? "; Secure"
               : ""),
         );
-      if (path === "/session") return send({ user, domain });
+      if (path === "/session") return send({ user, domain, local });
       if (path === "/logout" && post) {
         sql("DELETE FROM sessions WHERE key=?").run(key);
         cookie("", 0);
@@ -169,8 +183,8 @@ export function auth(env) {
       sql("DELETE FROM sessions WHERE expires<=?").run(now);
       sql("DELETE FROM codes WHERE expires<=?").run(now);
       if (path === "/code") {
-        const smtp = sender();
-        if (!smtp)
+        const smtp = local ? null : sender();
+        if (!local && !smtp)
           fail(
             503,
             "Email delivery is not configured. Ask the Hoppr administrator to connect SMTP or explore the demo.",
@@ -183,6 +197,7 @@ export function auth(env) {
           hash(email + code),
           now + 600000,
         );
+        if (local) return send({ localCode: code });
         try {
           await smtp.transport.sendMail({
             from: smtp.from,

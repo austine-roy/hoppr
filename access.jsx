@@ -32,6 +32,7 @@ export default function Access({ App }) {
     [email, setEmail] = useState(""),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
+    [localCode, setCode] = useState(""),
     [seconds, tick] = useState(0),
     [visible, reveal] = useState(false),
     [dark, theme] = useState(document.documentElement.dataset.theme === "dark");
@@ -70,7 +71,14 @@ export default function Access({ App }) {
   }
   if (!session) return <center>{error || "Opening Hoppr…"}</center>;
   if (session.user || session.demo)
-    return <App account={session.user} logout={logout} expired={exit} />;
+    return (
+      <App
+        local={session.local}
+        account={session.user}
+        logout={logout}
+        expired={exit}
+      />
+    );
   const signup = mode === "signup",
     login = mode === "login";
   async function submit(e, resend = false) {
@@ -80,7 +88,8 @@ export default function Access({ App }) {
     warn("");
     try {
       if (!login && (!step || resend)) {
-        await api("code", { email });
+        const result = await api("code", { email });
+        setCode(result.localCode);
         verify(true);
         tick(60);
       } else {
@@ -153,24 +162,40 @@ export default function Access({ App }) {
           {step && <MailCheck size={35} color="var(--red)" />}
           <h2>
             {step
-              ? "Check your inbox"
+              ? session.local
+                ? "Enter your test code"
+                : "Check your inbox"
               : login
                 ? "Welcome back"
                 : signup
                   ? "Join Hoppr"
                   : "Reset password"}
           </h2>
-          <p>
-            {step
-              ? "Enter the six-digit code sent to " +
-                email +
-                ". It expires in 10 minutes."
-              : login
-                ? "Log in with your college email to find a ride."
-                : signup
-                  ? "Verify your RSET email to create your account."
-                  : "We’ll email you a code to set a new password."}
-          </p>
+          {session.local ? (
+            <div className="localNote">
+              Local testing only · No email sent
+              <br />
+              {step ? (
+                <>
+                  Test code <strong>{localCode}</strong> · Expires in 10 minutes
+                </>
+              ) : (
+                "Use a sample college address and a test password."
+              )}
+            </div>
+          ) : (
+            <p>
+              {step
+                ? "Enter the six-digit code sent to " +
+                  email +
+                  ". It expires in 10 minutes."
+                : login
+                  ? "Log in with your college email to find a ride."
+                  : signup
+                    ? "Verify your RSET email to create your account."
+                    : "We’ll email you a code to set a new password."}
+            </p>
+          )}
           <form onSubmit={submit} key={mode + step}>
             {!step && (
               <label>
@@ -279,7 +304,9 @@ export default function Access({ App }) {
                 : login
                   ? "Log in"
                   : !step
-                    ? "Send verification code"
+                    ? session.local
+                      ? "Generate test code"
+                      : "Send verification code"
                     : signup
                       ? "Verify & create account"
                       : "Reset password"}

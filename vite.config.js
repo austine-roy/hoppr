@@ -8,7 +8,12 @@ db.exec(
 function setup(server) {
   server.middlewares.use(
     "/api",
-    auth({ ...loadEnv(server.config.mode, process.cwd(), ""), ...process.env }),
+    auth(
+      { ...loadEnv(server.config.mode, process.cwd(), ""), ...process.env },
+      server.config.mode === "offline" &&
+        server.config.command === "serve" &&
+        !server.config.isProduction,
+    ),
   );
 
   server.middlewares.use("/api/demo", async (req, res) => {
