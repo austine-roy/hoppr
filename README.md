@@ -1,35 +1,72 @@
-# hoppr. | RSET campus ride sharing
+<div align="center">
+  <h1>hoppr.</h1>
+  <strong>Your route. Your people. Your ride.</strong>
+  <p>Campus ride sharing for Rajagiri School of Engineering &amp; Technology, Kochi</p>
+  <p>
+    <a href="#quick-start">Quick start</a> ·
+    <a href="docs/demo.md">90-second demo</a> ·
+    <a href="docs/accounts.md">Email setup</a> ·
+    <a href="#development">Development</a>
+  </p>
+</div>
 
-Run locally with Node 26 and Google Chrome. Use `npm ci` and `npm run dev`. Open the localhost URL printed by Vite. Run `npm test` for an isolated browser test using an in-memory database. Use `npm run build && npm run preview` to preview the compiled frontend with the local API. Static hosting alone won't run the SQLite API.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.jpg">
+  <img alt="Hoppr showing departures from RSET Campus, seat availability, suggested contributions and a map of Kochi" src="docs/images/light.jpg" width="100%">
+</picture>
 
-## College accounts and SMTP
+## How Hoppr works
 
-Copy `.env.example` to `.env.local`. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM using a sender authorized by your mail provider. Use port 587 with STARTTLS or 465 with implicit TLS. Restart the server. Keep these values out of source control. Never use VITE_ prefixes for secrets.
+A student heading to Edappally Metro can take someone going to Kakkanad along the way. Hoppr matches both destinations against the same ride when the driver lists Kakkanad as a stop.
 
-The allowed email domain defaults to rajagiritech.edu.in. Set COLLEGE_DOMAIN before registration if the institution uses a different student domain. Domain membership verifies mailbox access only. Student status, department and year are self-reported. No student directory is connected.
+| Stage | What students can do |
+| --- | --- |
+| Find a ride | Search by destination or intermediate stop. Filter by departure time, seats, contribution and women-only preference. |
+| Offer a ride | Choose a pickup point, route, vehicle and available seats. Set a voluntary contribution per seat. |
+| Confirm seats | Request seats, review passengers and track approvals in **My rides**. |
+| Coordinate | Chat with confirmed riders, share trip details and add a departure reminder to a calendar. |
 
-Select Sign up, enter your college email and use the emailed code within ten minutes. Codes expire after five wrong attempts. Resend is limited to once per minute. Forgot password uses the same email challenge. Successful password reset invalidates existing sessions. Without a configured sender the server refuses to issue codes. Tests intercept the mail transport and use an isolated in-memory database.
+## Quick start
 
-Campus accounts and rides persist in ~/.hoppr/accounts.sqlite, separate from demo data. A new campus starts empty. Use the profile menu to log out. The application is configured for local development. Before hosting, use a production server with HTTPS, set HOPPR_SECURE=true, disable the shared demo API and review access controls, data retention and rate limits.
+Use Node.js 26 and npm. Google Chrome is required for the automated browser tests.
 
-## 90-second presentation
+```sh
+git clone https://github.com/austine-roy/hoppr.git
+cd hoppr
+npm ci
+npm run dev
+```
 
-Choose **Explore the demo** on the login page. Return with **Log in** in the navigation bar.
+Open the local URL printed by Vite and select **Explore the demo**. Sample accounts and rides are ready to use without email credentials.
 
-**0–15 seconds** — “Students leaving Rajagiri often pay for separate trips to the same metro station. Hoppr helps them find spare seats and agree on a contribution before leaving campus.”
+**Try a booking** — Request a seat in Arjun’s ride to Edappally Metro. Switch to Arjun using the shortcut, approve the request, then switch back to Aditya to see the confirmation. The [demo guide](docs/demo.md) walks through both sides of the trip.
 
-**15–35 seconds** — Start as Aditya. Choose Edappally Metro and search. Open Arjun’s ₹40 ride. Show the meeting point, car, driver, available seats and contribution. Request one seat.
+## Accounts and privacy
 
-**35–60 seconds** — Switch to Arjun using the demo shortcut. Open the Edappally ride under My rides and approve Aditya. Point out the remaining capacity. Use the top-right profile to switch back to Aditya. Open the confirmed ride and show Share trip.
+| | Demo | Campus accounts |
+| --- | --- | --- |
+| Access | Switch between sample profiles | College email code and password |
+| Data | Sample rides in `hoppr.sqlite` | Separate records in `~/.hoppr/accounts.sqlite` |
+| Email delivery | No configuration required | [Configure SMTP](docs/accounts.md) before sign-up |
 
-**60–80 seconds** — Choose Offer a ride. Publish a trip to Kaloor via Palarivattom. Search from RSET to Palarivattom to demonstrate matching an intermediate stop.
+> [!IMPORTANT]
+> This is a local MVP. Use fictitious details in the shared demo. Email verification confirms access to a college mailbox. Enrollment and ride eligibility are self-reported. Hoppr does not process payments or provide live tracking.
 
-**80–90 seconds** — “Our next step is to connect RSET identity verification and pilot this with a small group of students.” 
+## Development
 
-For another rehearsal, cancel Aditya’s booking and the newly offered trip. The demo stores changes in hoppr.sqlite between restarts. Choose tomorrow’s sample rides for a fresh run.
+The React interface uses Leaflet and OpenStreetMap. A Node.js API runs alongside Vite and stores data in SQLite. Serve the API with the frontend because static hosting alone cannot handle authentication or bookings.
 
-## Demo boundaries
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local app and API |
+| `npm test` | Run Playwright checks for authentication, booking, chat and concurrent updates with isolated databases |
+| `npm run build` | Build the frontend in `dist/` |
+| `npm run preview` | Preview the compiled app with the local API |
 
-Use fictitious data only. Keep this on localhost. The shared demo API allows account switching and client-authored state. College identity, ratings and eligibility are simulated. SQLite version checks reject stale writes. The demo is independent of verified accounts. Sample departures remain searchable throughout the day for rehearsals. Stops are predefined and map positions approximate. The map uses online OpenStreetMap tiles. Notifications refresh within the app. Trip sharing sends static details. Emergency contacts are stored locally and do not trigger alerts. No payment collection, live tracking or emergency dispatch is included.
+## Team
 
-Sample portraits from Random User. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+**Team 13 · v0id** — Austine Roy, Jovit Jerry, Yash Raj and Nikhil P John
+
+Rajagiri School of Engineering & Technology · Kakkanad, Kochi
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Sample portraits from [Random User](https://randomuser.me/)
