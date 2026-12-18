@@ -1,3 +1,4 @@
+import { publish } from "./routes.js";
 import { places, day } from "./data.js";
 const valid = (condition) => {
   if (!condition) throw new Error("Invalid ride update");
@@ -10,17 +11,27 @@ const member = (d, r, i) =>
   d.requests.some(
     (q) => q.ride === r.id && q.user === i && q.status === "Confirmed",
   );
+function available(d, r) {
+  return (
+    r.seats -
+    d.requests
+      .filter((q) => q.ride === r.id && q.status === "Confirmed")
+      .reduce((n, q) => n + q.count, 0)
+  );
+}
 export function view(d, i) {
   return {
-    people: d.people.map(({ saved, recent, ...p }, j) =>
-      i === j ? { ...p, saved, recent } : p,
+    people: d.people.map(({ saved, recent, routes, ...p }, j) =>
+      i === j ? { ...p, saved, recent, routes } : p,
     ),
-    rides: d.rides.map(({ messages, ...r }) =>
-      member(d, r, i) ? { ...r, messages } : r,
-    ),
-    requests: d.requests.filter(
-      (q) => q.user === i || d.rides[q.ride].driver === i,
-    ),
+    rides: d.rides.map(({ messages, ...r }) => ({
+      ...r,
+      remaining: available(d, r),
+      ...(member(d, r, i) ? { messages } : {}),
+    })),
+    requests: d.requests
+      .filter((q) => q.user === i || d.rides[q.ride].driver === i)
+      .map(({ stars, ...q }) => (q.user === i ? { ...q, stars } : q)),
     alerts: d.alerts.filter((a) => a.user === i),
   };
 }
@@ -44,6 +55,16 @@ export function change(d, i, next) {
       return;
     }
   }
+  const routes = next.people[i].routes;
+  if (!same(routes, p.routes)) {
+    valid(
+      Array.isArray(routes) &&
+        routes.length <= 12 &&
+        routes.every(({ from, to }) => place(from) && place(to) && from !== to),
+    );
+    p.routes = routes.map(({ from, to }) => ({ from, to }));
+    return;
+  }
   if (next.rides.length === d.rides.length + 1) {
     const { from, to, via, date, time, car, price, seats, women, note } =
       next.rides.at(-1);
@@ -65,7 +86,7 @@ export function change(d, i, next) {
         seats <= 6 &&
         (!women || p.women),
     );
-    d.rides.push({
+    publish(d, {
       id: d.rides.length,
       driver: i,
       from,
@@ -84,9 +105,9 @@ export function change(d, i, next) {
   for (const r of d.rides) {
     const v = next.rides[r.id];
     if (same(before.rides[r.id], v)) continue;
-    valid(!r.cancelled);
+    valid(!r.cancelled && !r.completedAt);
     if (v.cancelled) {
-      valid(r.driver === i);
+      valid(r.driver === i && !r.startedAt);
       r.cancelled = true;
       for (const q of d.requests)
         if (q.ride === r.id && ["Confirmed", "Pending"].includes(q.status))
@@ -106,11 +127,6 @@ export function change(d, i, next) {
     });
     return;
   }
-  const available = (r) =>
-    r.seats -
-    d.requests
-      .filter((q) => q.ride === r.id && q.status === "Confirmed")
-      .reduce((n, q) => n + q.count, 0);
   if (next.requests.length === before.requests.length + 1) {
     const { ride, from, to, count } = next.requests.at(-1),
       r = d.rides[ride];
@@ -118,11 +134,12 @@ export function change(d, i, next) {
       Number.isInteger(ride) &&
         r &&
         !r.cancelled &&
+        !r.startedAt &&
         r.driver !== i &&
         (!r.women || p.women) &&
         Number.isInteger(count) &&
         count > 0 &&
-        available(r) >= count &&
+        available(d, r) >= count &&
         place(from) &&
         place(to) &&
         from !== to &&
@@ -142,15 +159,18 @@ export function change(d, i, next) {
     const r = d.rides[q.ride];
     valid(
       !r.cancelled &&
+        !r.startedAt &&
         (q.user === i
           ? status === "Cancelled" &&
             ["Pending", "Confirmed"].includes(q.status)
           : r.driver === i &&
             q.status === "Pending" &&
             (status === "Declined" ||
-              (status === "Confirmed" && available(r) >= q.count))),
+              (status === "Confirmed" && available(d, r) >= q.count))),
     );
-    q.status = status;
+    d.requests.filter(
+      (item) => item.user === i || d.rides[item.ride].driver === i,
+    )[j].status = status;
     alert(
       i === q.user ? r.driver : q.user,
       r,

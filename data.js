@@ -32,7 +32,6 @@ export const initial = {
     "Kevin Mathew",
   ].map((name, i) => ({
     name,
-    img: [75, 32, 44, 11, 68, 52][i],
     dept: ["CSE", "CSE", "ECE", "ME", "IT", "EEE"][i],
     year: [3, 4, 3, 2, 4, 3][i],
     rating: [4.9, 4.9, 4.8, 4.7, 5, 4.9][i],

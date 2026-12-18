@@ -1,3 +1,6 @@
+import { motion } from "motion/react";
+import { settle, changeTheme, Loading } from "./motion";
+import Brand from "./brand";
 import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -6,7 +9,7 @@ import {
   EyeOff,
   Moon,
   Sun,
-  GraduationCap,
+  MapPin,
   MailCheck,
   ShieldCheck,
 } from "lucide-react";
@@ -69,7 +72,7 @@ export default function Access({ App }) {
       alert("Could not sign out. Check your connection and try again.");
     }
   }
-  if (!session) return <center>{error || "Opening Hoppr…"}</center>;
+  if (!session) return <Loading error={error} />;
   if (session.user || session.demo)
     return (
       <App
@@ -108,34 +111,62 @@ export default function Access({ App }) {
     <div className="access">
       <div className="authbar wrap row">
         <div className="logo">
-          hoppr<span>.</span>
+          <Brand />
         </div>
         <button
-          aria-label="Change theme"
+          className="demoLink"
+          disabled={busy}
           onClick={() => {
-            document.documentElement.dataset.theme = localStorage[
-              "hoppr-theme"
-            ] = dark ? "light" : "dark";
-            theme(!dark);
+            sessionStorage.demo = "yes";
+            setSession({ ...session, demo: true });
           }}
+        >
+          Explore the demo <ArrowRight />
+        </button>
+        <button
+          aria-label="Change theme"
+          onClick={(e) => changeTheme(e, dark, theme)}
         >
           {dark ? <Sun /> : <Moon />}
         </button>
       </div>
       <div className="gate wrap">
         <div className="poster">
-          <div className="eyebrow">
-            <GraduationCap /> RSET · Kakkanad
+          <div className="posterCopy">
+            <h1>
+              Your route.
+              <br />
+              Your people.
+              <br />
+              Your ride<span>.</span>
+            </h1>
+            <div className="placeCaption">
+              <MapPin size={16} />
+              Marine Drive, Kochi
+            </div>
+            <div className="photoCredit">
+              <a
+                href="https://commons.wikimedia.org/wiki/File:Kochi_Skyline.jpg"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Kochi Skyline · Fsquares (The Ibrahims)
+              </a>{" "}
+              ·{" "}
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
+              </a>
+            </div>
           </div>
-          <h1>
-            Your route.
-            <br />
-            Your people.
-            <br />
-            Your ride<span>.</span>
-          </h1>
         </div>
-        <div className="entry">
+        <motion.div className="entry" layout="position" transition={settle}>
+          <div className="campusName">
+            Rajagiri School of Engineering &amp; Technology
+          </div>
           {step || mode === "reset" ? (
             <button
               disabled={busy}
@@ -154,13 +185,20 @@ export default function Access({ App }) {
                   aria-pressed={m === mode}
                   onClick={() => reset(m)}
                 >
+                  {m === mode && (
+                    <motion.span
+                      layoutId="accessSlide"
+                      className="pillSlide"
+                      transition={settle}
+                    />
+                  )}
                   {m === "login" ? "Log in" : "Sign up"}
                 </button>
               ))}
             </div>
           )}
           {step && <MailCheck size={35} color="var(--red)" />}
-          <h2>
+          <h2 key={mode + step}>
             {step
               ? session.local
                 ? "Enter your test code"
@@ -190,13 +228,13 @@ export default function Access({ App }) {
                   email +
                   ". It expires in 10 minutes."
                 : login
-                  ? "Log in with your college email to find a ride."
+                  ? "Sign in to manage your campus rides."
                   : signup
                     ? "Verify your RSET email to create your account."
                     : "We’ll email you a code to set a new password."}
             </p>
           )}
-          <form onSubmit={submit} key={mode + step}>
+          <form onSubmit={submit} key={"form" + mode + step}>
             {!step && (
               <label>
                 College email
@@ -324,21 +362,17 @@ export default function Access({ App }) {
           ) : (
             <>
               <small>
-                <ShieldCheck size={16} /> Only @{session.domain} emails
+                <ShieldCheck size={16} /> Access is limited to @{session.domain}
               </small>
               <button
-                className="full demoLink"
-                disabled={busy}
-                onClick={() => {
-                  sessionStorage.demo = "yes";
-                  setSession({ ...session, demo: true });
-                }}
+                className="rehearseLink"
+                onClick={() => location.assign("/?rehearsal")}
               >
-                Explore the demo <ArrowRight />
+                Try passenger and driver together <ArrowRight />
               </button>
             </>
           )}
-        </div>
+        </motion.div>
       </div>
     </div>
   );

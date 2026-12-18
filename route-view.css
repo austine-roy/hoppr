@@ -1,0 +1,137 @@
+.dialog[aria-label="Route map"] {
+  width: min(100%, 665px);
+}
+.dialog[aria-label="Route map"] .title {
+  margin-bottom: 12px;
+}
+.routeView .routeHead,
+.wayLabels,
+.wayLabels span,
+.dialog .replay,
+.routeNext {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.routeHead,
+.dialog .replay {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.routeHead button {
+  color: var(--gray);
+  gap: 2px;
+}
+.roadMap {
+  height: clamp(235px, 43dvh, 440px);
+  isolation: isolate;
+  position: relative;
+  border-radius: 17px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  margin: 15px 0;
+}
+.roadMap .map {
+  height: 100%;
+  width: 100%;
+}
+.waypoint,
+.wayLabels b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #18263c;
+  color: white;
+  font:
+    750 12px "Inter Variable",
+    sans-serif;
+}
+.waypoint {
+  box-shadow: 0 2px 6px #10203555;
+  border: 2px solid white;
+}
+.waypoint.lastStop,
+.wayLabels span:last-child b {
+  background: #d53d10;
+}
+.waypoint.middle,
+.wayLabels span:nth-child(2):not(:last-child) b {
+  background: #087971;
+}
+.wayLabels {
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.wayLabels b {
+  height: 22px;
+  width: 22px;
+  font-size: 11px;
+}
+.wayLabels span {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.roadMap .driverDot {
+  background: #1364df;
+  box-shadow:
+    0 0 0 6px #286fe332,
+    0 3px 8px #13234266;
+  width: 37px !important;
+  height: 37px !important;
+  margin: -18.5px !important;
+}
+.roadMap button[aria-pressed="true"] {
+  color: #266fe5;
+}
+.routeView .tracking {
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.tracking .row svg {
+  color: var(--green);
+}
+.tracking p {
+  font-size: 13px;
+  margin: 9px 0;
+}
+.tracking [role="alert"] {
+  color: var(--action);
+}
+.routeView .replay {
+  width: 100%;
+  height: 46px;
+  margin-top: 16px;
+  justify-content: start;
+}
+.replay small {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+}
+.dialog .routeNext {
+  width: 100%;
+  font-size: 14px;
+  color: var(--action);
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin: 12px 0;
+  justify-content: flex-start;
+}
+.routeNext svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 710px) {
+  .routeHead,
+  .routeHead button {
+    font-size: 12px;
+  }
+  .wayLabels span {
+    font-size: 12px;
+  }
+  .roadMap {
+    height: clamp(225px, 36dvh, 355px);
+  }
+}

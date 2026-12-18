@@ -7,7 +7,7 @@
   --gray: #687080;
   --edge: #e4e5e8;
   font:
-    15px "Plus Jakarta Sans Variable",
+    15px "Inter Variable",
     sans-serif;
   color: var(--ink);
   background: #f8f9fb;
@@ -146,33 +146,6 @@ header img,
   display: grid;
   place-items: center;
 }
-section {
-  height: 306px;
-  background:
-    linear-gradient(90deg, #fff0db 25%, transparent 48%),
-    url(/kochi.jpg) right 48% bottom 40px / auto 276px no-repeat,
-    #fff0db;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-section:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, #fff0db 0%, transparent 29%),
-    url(/kochi.jpg) right bottom / 100% 100% no-repeat;
-  left: 30%;
-  bottom: 58px;
-}
-section {
-  background: linear-gradient(#fff0db 75%, #ffe7c9);
-}
-section .wrap {
-  padding-top: 55px;
-}
 .eyebrow {
   font-size: 14px;
   font-weight: 700;
@@ -190,11 +163,6 @@ h1 {
   line-height: 1.15;
   margin: 10px 0 14px;
   font-weight: 820;
-}
-section p {
-  font-size: 17px;
-  color: #48454a;
-  font-weight: 500;
 }
 .finder {
   position: relative;
@@ -442,7 +410,7 @@ aside {
 .pin {
   background: var(--ink);
   color: white;
-  font: bold 14px/30px "Plus Jakarta Sans Variable";
+  font: bold 14px/30px "Inter Variable";
   text-align: center;
   border-radius: 20px;
   box-shadow: 0 2px 5px #0003;
@@ -603,18 +571,6 @@ h3 {
   .finder .primary {
     padding: 0 16px;
   }
-  section:before {
-    left: 33%;
-    background-size:
-      100% 100%,
-      auto 100%;
-    background-position:
-      left,
-      right 0 bottom;
-  }
-  section p {
-    max-width: 320px;
-  }
   .sort,
   .border {
     padding: 0 9px;
@@ -664,12 +620,6 @@ h3 {
   .finder .primary {
     grid-column: span 2;
     height: 48px;
-  }
-  section:before {
-    background-size:
-      100% 100%,
-      100% auto;
-    bottom: 62px;
   }
 }
 @media (max-width: 710px) {
@@ -721,32 +671,12 @@ h3 {
   footer.wrap {
     padding-bottom: 90px;
   }
-  section {
-    height: 255px;
-  }
-  section .wrap {
-    padding-top: 21px;
-  }
-  section:before {
-    left: 5%;
-    bottom: 31px;
-    background-size:
-      100% 100%,
-      auto 150px;
-    background-position:
-      left,
-      right bottom;
-  }
   h1 {
     font-size: 38px;
     margin: 2px 0;
   }
   .eyebrow {
     font-size: 11px;
-  }
-  section p {
-    font-size: 12px;
-    max-width: 220px;
   }
   .finder {
     margin-top: -35px;
@@ -854,19 +784,7 @@ h3 {
 .map .leaflet-tile-pane {
   filter: saturate(0.76) brightness(1.04);
 }
-section:before {
-  mask-image: linear-gradient(to top, transparent, black 5%);
-}
 @media (max-width: 710px) {
-  section:before {
-    mask-image: linear-gradient(
-      to top,
-      transparent,
-      black 5%,
-      black 58%,
-      transparent 76%
-    );
-  }
   header > .row {
     gap: 10px;
   }
@@ -921,7 +839,6 @@ section:before {
     .sort,
     .float,
     .line:before,
-    .avatar,
     option,
     .dialog select,
     .dialog input:not([type="checkbox"])
@@ -931,18 +848,6 @@ section:before {
 }
 [data-theme="dark"] .logo {
   color: var(--ink) !important;
-}
-[data-theme="dark"] section {
-  background: #171f31;
-}
-[data-theme="dark"] section:before {
-  background-image:
-    linear-gradient(90deg, #171f31, transparent 48%),
-    linear-gradient(#121c40cc, #34214570 68%, #171f3155), url(/kochi.jpg);
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%;
 }
 [data-theme="dark"] .eyebrow {
   color: #ffab86;
@@ -994,16 +899,6 @@ section:before {
     width: 24px;
   }
 }
-@media (max-width: 710px) {
-  [data-theme="dark"] section:before {
-    background-size:
-      100% 100%,
-      100% 100%,
-      auto 150px;
-    background-position: bottom right;
-    background-repeat: no-repeat;
-  }
-}
 @media (max-width: 385px) {
   header > .row {
     gap: 6px;
@@ -1019,17 +914,6 @@ section:before {
   }
   .theme svg {
     width: 18px;
-  }
-}
-@media (max-width: 710px) {
-  [data-theme="dark"] section:before {
-    mask-image: linear-gradient(
-      to top,
-      transparent,
-      black 6%,
-      black 38%,
-      transparent 68%
-    );
   }
 }
 :root {
@@ -1235,17 +1119,6 @@ section:before {
 .tabs button {
   flex: none;
 }
-@media (max-width: 710px) {
-  section:before {
-    mask-image: linear-gradient(
-      to top,
-      transparent,
-      black 6%,
-      black 38%,
-      transparent 68%
-    );
-  }
-}
 @media (min-width: 711px) and (max-width: 800px) {
   nav.row {
     gap: 13px;
@@ -1282,37 +1155,6 @@ section:before {
   align-items: center;
   gap: 7%;
   min-height: min(760px, calc(100dvh - 125px));
-}
-.poster {
-  align-self: stretch;
-  min-height: 620px;
-  position: relative;
-  overflow: hidden;
-  border-radius: 32px;
-  padding: 9%;
-  background: linear-gradient(#fff1dd, #ffe3bc);
-  isolation: isolate;
-  color: #191e2b;
-}
-.poster:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url(/kochi.jpg) 92% bottom / auto 51% no-repeat;
-  mask-image: linear-gradient(to bottom, transparent 49%, black 65%);
-  z-index: -1;
-}
-.poster h1 {
-  font-size: clamp(44px, 5vw, 76px);
-  margin-top: 26px;
-  line-height: 1.06;
-}
-[data-theme="dark"] .poster {
-  background: #20283b;
-  color: var(--ink);
-}
-[data-theme="dark"] .poster:after {
-  filter: brightness(0.65);
 }
 .entry {
   width: min(100%, 410px);
@@ -1428,24 +1270,6 @@ section:before {
   .gate {
     display: block;
     max-width: 460px;
-  }
-  .poster {
-    min-height: 0;
-    height: 130px;
-    padding: 16px 20px;
-    border-radius: 20px;
-  }
-  .poster h1 {
-    font-size: 27px;
-    margin: 0;
-  }
-  .poster:after {
-    background-size: auto 100%;
-    background-position: 88% bottom;
-    mask-image: linear-gradient(90deg, transparent 30%, black 70%);
-  }
-  .poster .eyebrow {
-    display: none;
   }
   .authbar {
     height: 66px;

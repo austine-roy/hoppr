@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { Send, ChevronLeft } from "lucide-react";
 export function Chat({ demo, ride, people, id, send, back }) {
-  const end = useRef(null);
+  const end = useRef(null),
+    draft = useRef(null);
   const messages = ride.messages || [];
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -34,6 +35,21 @@ export function Chat({ demo, ride, people, id, send, back }) {
         ))}
         <div ref={end} />
       </div>
+      <div className="replies">
+        {["On my way", "At the pickup point", "Running 5 min late"].map(
+          (reply) => (
+            <button
+              key={reply}
+              onClick={() => {
+                draft.current.value = reply;
+                draft.current.focus();
+              }}
+            >
+              {reply}
+            </button>
+          ),
+        )}
+      </div>
       <form
         className="compose"
         onSubmit={async (e) => {
@@ -47,6 +63,7 @@ export function Chat({ demo, ride, people, id, send, back }) {
         }}
       >
         <input
+          ref={draft}
           name="message"
           aria-label="Message"
           maxLength="300"

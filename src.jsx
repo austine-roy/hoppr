@@ -1,8 +1,23 @@
+import { Rehearsal } from "./rehearsal";
+import {
+  motion,
+  AnimatePresence,
+  MotionConfig,
+  useReducedMotion,
+} from "motion/react";
+import { Panel, settle, changeTheme, Loading } from "./motion";
+import TripPanel from "./trip-panel";
+import { tripAction } from "./trips";
+import { followsRoute, publish } from "./routes.js";
+import Brand from "./brand";
+import { Timeline, Pickup, Comparison } from "./journey";
 import Access from "./access";
 import React, { useState as state, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Search,
+  LogIn,
+  Columns2,
   CarFront,
   Plus,
   Bell,
@@ -36,10 +51,13 @@ import {
   Check,
 } from "lucide-react";
 import { Chat, calendar } from "./extras";
-import L from "leaflet";
+
 import "leaflet/dist/leaflet.css";
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/inter";
 import "./style.css";
+import "./journey.css";
+import "./fluid.css";
+import "./design.css";
 import { places, campus, day, initial } from "./data";
 const dateLabel = (d) =>
   d === day()
@@ -55,64 +73,51 @@ const time = (t) =>
 const seats = (n) => n + " seat" + (n == 1 ? "" : "s");
 const defaults = { from: campus, to: "", date: day(), count: 1 };
 const all = { after: "", before: "", max: "", women: false };
-function RideMap({ rides, open }) {
-  const ref = useRef();
+const RouteView = React.lazy(() => import("./route-view"));
+const InteractiveMap = React.lazy(() => import("./ride-map"));
+function RideMap(props) {
+  const target = useRef(null);
+  const [visible, activate] = state(false);
   useEffect(() => {
-    const m = L.map(ref.current, {
-      zoomAnimation: false,
-      scrollWheelZoom: false,
-      zoomControl: false,
-      attributionControl: false,
-    });
-    L.control.zoom({ position: "bottomright" }).addTo(m);
-    L.control.attribution({ prefix: false, position: "bottomleft" }).addTo(m);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap contributors",
-      maxZoom: 19,
-    }).addTo(m);
-    const bounds = [places[campus]];
-    rides.forEach((r) => {
-      let p = places[r.to === campus ? r.from : r.to];
-      bounds.push(p);
-      L.marker(p, {
-        icon: L.divIcon({
-          className: "pin",
-          html: "₹" + Number(r.price),
-          iconSize: [51, 30],
-          iconAnchor: [25, 34],
-        }),
-        title: r.to,
-      })
-        .on("click", () => open(r))
-        .addTo(m);
-    });
-    L.marker(places[campus], {
-      icon: L.divIcon({
-        className: "pin school",
-        html: "RSET",
-        iconSize: [57, 30],
-      }),
-    }).addTo(m);
-    const resize = new ResizeObserver(() => {
-      m.invalidateSize();
-      m.fitBounds(bounds, { animate: false, padding: [44, 65], maxZoom: 14 });
-    });
-    resize.observe(ref.current);
-    return () => {
-      resize.disconnect();
-      m.remove();
-    };
-  }, [JSON.stringify(rides)]);
-  return <div className="map" ref={ref} />;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          activate(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(target.current);
+    return () => observer.disconnect();
+  }, []);
+  const placeholder = (
+    <div className="map loading" ref={target} aria-label="Loading map">
+      <div className="track" />
+    </div>
+  );
+  return visible ? (
+    <React.Suspense fallback={placeholder}>
+      <InteractiveMap {...props} time={time} />
+    </React.Suspense>
+  ) : (
+    placeholder
+  );
 }
+const initials = (name) =>
+  name
+    .trim()
+    .split(/ +/)
+    .slice(0, 2)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase();
 function Person({ p }) {
   return (
     <div className="row person">
-      {p.img ? (
-        <img src={"/" + p.img + ".jpg"} />
-      ) : (
-        <b className="avatar">{p.name[0]}</b>
-      )}
+      <b className="avatar" data-tone={p.name.charCodeAt(1) % 4}>
+        {initials(p.name)}
+      </b>
       <div>
         <strong>
           {p.name} <BadgeCheck className="verified" size={17} />
@@ -145,24 +150,22 @@ function Location({ name, value, change, optional = false }) {
     </select>
   );
 }
-function App({ local, account, logout, expired }) {
+function App({ local, account, logout, expired, room }) {
   const [dark, setDark] = state(
     document.documentElement.dataset.theme === "dark",
   );
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode";
-  function toggleTheme() {
-    const theme = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("hoppr-theme", theme);
-    setDark(!dark);
-  }
-
+  const reduced = useReducedMotion();
+  const toggleTheme = (e) => changeTheme(e, dark, setDark);
+  const [swaps, rotate] = state(0);
   const [snapshot, set] = state(null),
     [id, user] = state(account?.id ?? (+sessionStorage.user || 0)),
     [modal, show] = state(""),
     [selected, pick] = state(null),
+    [highlight, highlightRide] = state(null),
+    [chosen, choose] = state([]),
     [tab, selectTab] = state("All"),
-    [mine, page] = state(false),
+    [mine, page] = state(!!room && id === 1),
     [form, edit] = state(defaults),
     [query, search] = state(defaults),
     [filter, apply] = state(all),
@@ -178,21 +181,76 @@ function App({ local, account, logout, expired }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => tell(""), 3500);
   }
+  const etag = useRef(null);
+  const channel = useRef(null);
+  useEffect(() => {
+    if (!room || !snapshot) return;
+    parent.postMessage({ room, ready: true }, location.origin);
+    if (id !== 0) return;
+    const d = snapshot.data,
+      r = d.rides[0],
+      q = d.requests.find(
+        (q) => q.ride === 0 && q.user === 0 && q.status !== "Cancelled",
+      );
+    const stage =
+      r.cancelled || q?.status === "Declined"
+        ? 6
+        : q?.stars
+          ? 5
+          : r.completedAt
+            ? 4
+            : r.startedAt
+              ? 3
+              : q?.status === "Confirmed"
+                ? 2
+                : q?.status === "Pending"
+                  ? 1
+                  : 0;
+    parent.postMessage({ room, stage }, location.origin);
+  }, [snapshot, room, id]);
+  useEffect(() => {
+    const openRide = (e) => {
+      if (
+        !room ||
+        e.source !== parent ||
+        e.origin !== location.origin ||
+        e.data?.room !== room ||
+        !e.data.open
+      )
+        return;
+      pick(0);
+      count(1);
+      show("Ride details");
+    };
+    window.addEventListener("message", openRide);
+    return () => window.removeEventListener("message", openRide);
+  }, [room]);
   async function sync(body) {
     try {
       const res = await fetch(
-        account ? "/api/campus" : "/api/demo",
+        room
+          ? "/api/demo?room=" + room + "&role=" + id
+          : account
+            ? "/api/campus"
+            : "/api/demo",
         body
           ? {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...body, uid: account?.id }),
             }
-          : {},
+          : account && etag.current
+            ? { headers: { "If-None-Match": etag.current } }
+            : {},
       );
+      if (res.status === 304) return true;
       if (res.status === 401 && account) return expired();
-      if (!res.ok && res.status !== 409) throw Error();
+      if (!res.ok && res.status !== 409) {
+        notify((await res.json()).error || "Unable to save that change.");
+        return false;
+      }
       const next = await res.json();
+      if (account) etag.current = res.headers.get("ETag");
       if (account && next.uid !== id) return expired();
       if (!next.data) return sync({ version: 0, data: initial });
       if (
@@ -215,6 +273,7 @@ function App({ local, account, logout, expired }) {
         return sync({ version: next.version, data });
       }
       set((old) => (old && old.version >= next.version ? old : next));
+      if (body && res.ok) channel.current?.postMessage("refresh");
       if (res.status === 409) {
         notify("Rides changed. Please check and try again.");
         return false;
@@ -227,7 +286,17 @@ function App({ local, account, logout, expired }) {
   }
   useEffect(() => {
     sync();
-    let interval = setInterval(() => sync(), 5000);
+    const refresh = () => {
+      if (!busy.current) sync();
+    };
+    if ("BroadcastChannel" in window) {
+      channel.current = new BroadcastChannel(
+        "hoppr-" + (room || (account ? "campus" : "demo")),
+      );
+      channel.current.onmessage = refresh;
+    }
+    window.addEventListener("focus", refresh);
+    let interval = setInterval(refresh, 5000);
     const esc = (e) => {
       if (e.key === "Escape") {
         show("");
@@ -237,34 +306,64 @@ function App({ local, account, logout, expired }) {
     window.addEventListener("keydown", esc);
     return () => {
       clearInterval(interval);
+      channel.current?.close();
+      window.removeEventListener("focus", refresh);
       window.removeEventListener("keydown", esc);
     };
   }, []);
-  if (!snapshot) return <center>{msg || "Loading rides…"}</center>;
+  if (!snapshot) return <Loading error={msg} />;
   const { people, rides, requests, alerts } = snapshot.data,
     me = people[id] || people[0];
   async function save(fn, message, close = true) {
     if (busy.current) return;
     busy.current = true;
     const data = structuredClone(snapshot.data);
-    fn(data);
-    const ok = await sync({ version: snapshot.version, data });
-    busy.current = false;
+    let ok = false;
+    try {
+      fn(data);
+      ok = await sync({ version: snapshot.version, data });
+    } catch (err) {
+      notify(
+        err.status === 422
+          ? err.message
+          : "Unable to update the trip. Please retry.",
+      );
+    } finally {
+      busy.current = false;
+    }
     if (ok) {
       if (close) show("");
       if (message) notify(message);
     }
     return ok;
   }
+  async function act(action, stars) {
+    const trip = { ride: selected, action, stars };
+    const message =
+      action === "rate"
+        ? "Rating saved"
+        : action === "start"
+          ? "Trip started"
+          : "Trip completed";
+    if (!account) return save((d) => tripAction(d, id, trip), message, false);
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      if (await sync({ version: snapshot.version, trip })) notify(message);
+    } finally {
+      busy.current = false;
+    }
+  }
   const booking = (r) =>
     requests.find(
       (q) => q.ride === r.id && q.user === id && q.status !== "Cancelled",
     );
   const left = (r) =>
+    r.remaining ??
     r.seats -
-    requests
-      .filter((q) => q.ride === r.id && q.status === "Confirmed")
-      .reduce((a, q) => a + q.count, 0);
+      requests
+        .filter((q) => q.ride === r.id && q.status === "Confirmed")
+        .reduce((a, q) => a + q.count, 0);
   const saved = me.saved || [];
   const waiting = (r) =>
     r.driver === id && !r.cancelled
@@ -274,8 +373,12 @@ function App({ local, account, logout, expired }) {
     All: (r) => r.driver === id || booking(r),
     Requests: (r) =>
       waiting(r) > 0 || (!r.cancelled && booking(r)?.status === "Pending"),
-    Confirmed: (r) => !r.cancelled && booking(r)?.status === "Confirmed",
-    Driving: (r) => r.driver === id && !r.cancelled,
+    Completed: (r) =>
+      !!r.completedAt &&
+      (r.driver === id || booking(r)?.status === "Confirmed"),
+    Confirmed: (r) =>
+      !r.cancelled && !r.completedAt && booking(r)?.status === "Confirmed",
+    Driving: (r) => r.driver === id && !r.cancelled && !r.completedAt,
     Saved: (r) => saved.includes(r.id),
   };
   const quick = Array.from(
@@ -290,6 +393,7 @@ function App({ local, account, logout, expired }) {
     .filter((x) => x !== form.from)
     .slice(0, 4);
   function runSearch(next) {
+    choose([]);
     edit(next);
     search(next);
     if (next.to && next.to !== me.recent?.[0])
@@ -304,16 +408,31 @@ function App({ local, account, logout, expired }) {
         false,
       );
   }
+  const routes = me.routes || [];
+  const watching = (f, t) => routes.some((x) => x.from === f && x.to === t);
+  function follow(f, t) {
+    const active = watching(f, t);
+    if (!active && routes.length >= 12)
+      return notify("Remove a route before adding another.");
+    save(
+      (d) => {
+        d.people[id].routes = active
+          ? routes.filter((x) => x.from !== f || x.to !== t)
+          : [...routes, { from: f, to: t }];
+      },
+      active ? "Route alert removed" : "New rides will appear in Notifications",
+      false,
+    );
+  }
   const results = rides
     .filter((r) =>
       mine
         ? categories[tab](r)
         : !r.cancelled &&
+          !r.startedAt &&
           r.date === query.date &&
           left(r) >= query.count &&
-          (r.from === query.from ||
-            (r.via === query.from && query.to !== r.via)) &&
-          (!query.to || r.to === query.to || r.via === query.to) &&
+          followsRoute(r, query.from, query.to) &&
           (!filter.women || r.women) &&
           r.time >= filter.after &&
           (!filter.before || r.time <= filter.before) &&
@@ -326,17 +445,37 @@ function App({ local, account, logout, expired }) {
           ? left(b) - left(a)
           : (a.date + a.time).localeCompare(b.date + b.time),
     );
+  const comparisons = chosen
+    .map((n) => results.find((r) => r.id === n))
+    .filter(Boolean);
+  function toggleCompare(r) {
+    if (chosen.includes(r.id)) choose(chosen.filter((n) => n !== r.id));
+    else if (comparisons.length < 2)
+      choose([...comparisons.map((o) => o.id), r.id]);
+    else notify("Remove one ride to compare another.");
+  }
   const ride = rides.find((r) => r.id === selected),
     req = ride && booking(ride),
+    passengers = requests.filter(
+      (q) => q.ride === selected && q.status === "Confirmed",
+    ),
     inbox = alerts.filter((a) => a.user === id);
-  const from = ride?.via && ride.via === query.from ? query.from : ride?.from;
-  const to = ride?.via && ride.via === query.to ? query.to : ride?.to;
+  const from =
+    ride?.via && ride.via === query.from && query.to !== ride.via
+      ? query.from
+      : ride?.from;
+  const to =
+    ride?.via && ride.via === query.to && query.from === ride.from
+      ? query.to
+      : ride?.to;
   function open(r) {
+    tell("");
     pick(r.id);
     count(Math.min(left(r), query.count));
     show("Ride details");
   }
   function switchTo(i) {
+    choose([]);
     sessionStorage.user = i;
     user(i);
     show("");
@@ -359,43 +498,42 @@ function App({ local, account, logout, expired }) {
       false,
     );
   }
-  function card(r, detail = false) {
-    const status = r.cancelled
-      ? "Cancelled"
-      : r.driver === id
-        ? "Driving"
-        : booking(r)?.status;
+  function card(r, detail = false, index = 0) {
+    const status =
+      booking(r)?.status === "Expired"
+        ? "Expired"
+        : r.completedAt
+          ? "Completed"
+          : r.startedAt
+            ? "On the way"
+            : r.cancelled
+              ? "Cancelled"
+              : r.driver === id
+                ? "Driving"
+                : booking(r)?.status;
     const marked = saved.includes(r.id);
     return (
-      <article key={r.id} className={detail ? "detail" : ""}>
-        <div className="row">
-          <Person p={people[r.driver]} />
-          {!detail && r.driver !== id && (
-            <button
-              className="bookmark"
-              aria-label={marked ? "Remove saved ride" : "Save ride"}
-              aria-pressed={marked}
-              onClick={() =>
-                save(
-                  (d) => {
-                    d.people[id].saved = marked
-                      ? saved.filter((x) => x !== r.id)
-                      : [...saved, r.id];
-                  },
-                  marked ? "Removed from saved rides" : "Saved to My rides",
-                  false,
-                )
-              }
-            >
-              <Bookmark fill={marked ? "currentColor" : "none"} />
-            </button>
-          )}
-          {r.women && <span className="tag">Women only</span>}
-          <div className="price">
-            ₹{r.price}
-            <small>per seat</small>
-          </div>
-        </div>
+      <motion.article
+        key={r.id}
+        layout={!detail && !reduced ? "position" : false}
+        initial={detail || reduced ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          ...settle,
+          delay: Math.min(index, 4) * 0.036,
+          layout: settle,
+          opacity: { duration: 0.18, delay: Math.min(index, 4) * 0.036 },
+        }}
+        className={
+          detail
+            ? "detail ticket"
+            : "ticket" + (chosen.includes(r.id) ? " picked" : "")
+        }
+        onMouseEnter={() => highlightRide(r.id)}
+        onMouseLeave={() => highlightRide(null)}
+        onFocus={() => highlightRide(r.id)}
+        onBlur={() => highlightRide(null)}
+      >
         {!detail && waiting(r) > 0 && (
           <button className="pending" onClick={() => open(r)}>
             <Bell />
@@ -403,39 +541,69 @@ function App({ local, account, logout, expired }) {
             <ArrowRight />
           </button>
         )}
-        <div className="route row">
-          <div>
-            <small>
-              {time(r.time)}
-              {(mine || detail) && " · " + dateLabel(r.date)}
-            </small>
-            {r.from}
-          </div>
-          <span className="line">
-            <ArrowRight size={18} />
-          </span>
-          <div>
-            <small>{r.via ? "Via " + r.via : "Destination"}</small>
-            {r.to}
-          </div>
-        </div>
-        <div className="row bottom">
-          <CarFront />
-          {r.car}
-          <i>·</i>
-          <Armchair />
-          {seats(left(r))} left
-          {!detail && (
-            <button
-              className="link"
-              data-status={status}
-              onClick={() => open(r)}
-            >
-              {status || "View details"} <ArrowRight />
-            </button>
-          )}
-        </div>
-      </article>
+        <Timeline
+          ride={r}
+          time={time}
+          dateLabel={dateLabel}
+          qty={detail || mine ? 1 : +query.count}
+          left={left(r)}
+          driver={<Person p={people[r.driver]} />}
+          save={
+            <>
+              {" "}
+              {!detail && r.driver !== id && (
+                <button
+                  className="bookmark"
+                  aria-label={marked ? "Remove saved ride" : "Save ride"}
+                  aria-pressed={marked}
+                  onClick={() =>
+                    save(
+                      (d) => {
+                        d.people[id].saved = marked
+                          ? saved.filter((x) => x !== r.id)
+                          : [...saved, r.id];
+                      },
+                      marked ? "Removed from saved rides" : "Saved to My rides",
+                      false,
+                    )
+                  }
+                >
+                  <Bookmark fill={marked ? "currentColor" : "none"} />
+                </button>
+              )}
+            </>
+          }
+          choice={
+            !detail &&
+            !mine && (
+              <button
+                className="comparePick"
+                aria-pressed={chosen.includes(r.id)}
+                aria-label={"Compare ride to " + r.to}
+                title="Compare ride"
+                onClick={() => toggleCompare(r)}
+              >
+                {chosen.includes(r.id) ? <Check /> : <Columns2 />}
+                <span>Compare</span>
+              </button>
+            )
+          }
+          action={
+            <>
+              {" "}
+              {!detail && (
+                <button
+                  className="link"
+                  data-status={status}
+                  onClick={() => open(r)}
+                >
+                  {status || "View details"} <ArrowRight />
+                </button>
+              )}
+            </>
+          }
+        />
+      </motion.article>
     );
   }
   function field(key, Icon, label, child) {
@@ -468,6 +636,7 @@ function App({ local, account, logout, expired }) {
   }
   const go = (val) => {
     selectTab("All");
+    choose([]);
     page(val);
     expand(false);
     window.scrollTo(0, 0);
@@ -478,7 +647,7 @@ function App({ local, account, logout, expired }) {
   };
   return (
     <>
-      {local && (
+      {local && !room && (
         <div className="localBanner">
           Local test mode · Email verification simulated
         </div>
@@ -486,33 +655,42 @@ function App({ local, account, logout, expired }) {
       <header>
         <div className="wrap row">
           <button className="logo" onClick={() => go(false)}>
-            <svg width="40" height="42" viewBox="0 0 44 44">
-              <path
-                fill="#ff582d"
-                d="M24 42C20 36 7 25 7 17a17 17 0 1134 0q0 9-17 25"
-              />
-              <circle cx="24" cy="16" r="7" fill="white" />
-              <path stroke="white" strokeWidth="3" d="M0 19h15M0 25h18" />
-              <path
-                stroke="#ff582d"
-                strokeWidth="3"
-                strokeLinecap="round"
-                d="M2 15h8M4 22h8M8 28h7"
-              />
-            </svg>
-            hoppr<span>.</span>
+            <Brand />
           </button>
           <nav className="row">
-            <button className={!mine ? "active" : ""} onClick={() => go(false)}>
+            <button
+              aria-current={!mine ? "page" : undefined}
+              className={!mine ? "active" : ""}
+              onClick={() => go(false)}
+            >
+              {!mine && (
+                <motion.span
+                  layoutId="navSlide"
+                  className="navSlide"
+                  transition={settle}
+                />
+              )}
               <Search />
               Find a ride
             </button>
-            <button className={mine ? "active" : ""} onClick={() => go(true)}>
+            <button
+              aria-current={mine ? "page" : undefined}
+              className={mine ? "active" : ""}
+              onClick={() => go(true)}
+            >
+              {mine && (
+                <motion.span
+                  layoutId="navSlide"
+                  className="navSlide"
+                  transition={settle}
+                />
+              )}
               <CarFront />
               My rides
             </button>
             {!account && (
               <button className="demoExit" onClick={logout}>
+                <LogIn />
                 Log in
               </button>
             )}
@@ -555,24 +733,20 @@ function App({ local, account, logout, expired }) {
             {inbox.some((a) => !a.read) && <em />}
           </button>
           <button aria-label="Profile" onClick={() => show("My profile")}>
-            {me.img ? <img src={"/" + me.img + ".jpg"} /> : me.name[0]}
+            <span className="initials">{initials(me.name)}</span>
             <ChevronDown size={16} />
           </button>
         </div>
       </header>
       {!mine && (
         <>
-          <section>
-            <div className="wrap">
-              <div className="eyebrow">
-                <GraduationCap /> RSET · Kakkanad
-              </div>
-              <h1>
-                Find a ride<span>.</span>
-              </h1>
-              <p>Share your commute with fellow RSET students.</p>
-            </div>
-          </section>
+          <div className="searchTitle wrap">
+            <h1>Find a ride</h1>
+            <span>
+              <GraduationCap size={19} />
+              RSET <i /> Kakkanad, Kochi
+            </span>
+          </div>
           <form
             className="wrap finder row"
             onSubmit={(e) => {
@@ -588,9 +762,17 @@ function App({ local, account, logout, expired }) {
               type="button"
               className="swap"
               aria-label="Swap locations"
-              onClick={() => edit({ ...form, from: form.to, to: form.from })}
+              onClick={() => {
+                rotate((n) => n + 1);
+                edit({ ...form, from: form.to, to: form.from });
+              }}
             >
-              <ArrowLeftRight size={16} />
+              <motion.span
+                animate={{ rotate: swaps * 180 }}
+                transition={settle}
+              >
+                <ArrowLeftRight size={16} />
+              </motion.span>
             </button>
             {field("to", MapPin, "To", loc("to", form, edit, true))}
             {field(
@@ -628,6 +810,7 @@ function App({ local, account, logout, expired }) {
             </button>
           </form>
           <div className="wrap quick">
+            <span className="shortcuts">Destinations</span>
             {quick.map((x) => {
               const Icon = me.recent?.includes(x)
                 ? History
@@ -671,11 +854,13 @@ function App({ local, account, logout, expired }) {
           </div>
         </>
       )}
-      <main className="wrap">
-        <div className="list">
+      <main className="wrap" data-page={mine ? "mine" : "find"}>
+        <div className="list" key={mine ? "mine" : "search"}>
           <div className="row toolbar">
             <h2>{mine ? "My rides" : "Available rides"}</h2>
-            <b className="total">{results.length}</b>
+            <b className="total" key={results.length}>
+              {results.length}
+            </b>
             <label className="sort">
               <ArrowUpDown />
               {sort === "Departure"
@@ -714,8 +899,22 @@ function App({ local, account, logout, expired }) {
                 <button
                   key={k}
                   aria-pressed={k === tab}
-                  onClick={() => selectTab(k)}
+                  onClick={(event) => {
+                    selectTab(k);
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                      behavior: reduced ? "instant" : "smooth",
+                    });
+                  }}
                 >
+                  {k === tab && (
+                    <motion.i
+                      className="pillSlide"
+                      layoutId="tabSlide"
+                      transition={settle}
+                    />
+                  )}
                   {k} <span>{rides.filter(match).length}</span>
                 </button>
               ))}
@@ -734,9 +933,30 @@ function App({ local, account, logout, expired }) {
               <X />
             </button>
           )}
-          {results.map((r) => card(r))}
+          {!mine && query.to && (
+            <div className="watch">
+              <div>
+                <b>
+                  {query.from} → {query.to}
+                </b>
+                <small>New rides on any date · In-app alerts</small>
+              </div>
+              <button
+                className="border"
+                aria-pressed={watching(query.from, query.to)}
+                onClick={() => follow(query.from, query.to)}
+              >
+                <Bell />
+                {watching(query.from, query.to) ? "Alert on" : "Notify me"}
+              </button>
+            </div>
+          )}
+          {results.map((r, i) => card(r, false, i))}
           {!results.length && (
-            <article>
+            <article className="empty">
+              <div className="emptyIcon">
+                {mine ? <CarFront /> : <Search />}
+              </div>
               <h3>
                 {mine
                   ? tab === "Saved"
@@ -755,8 +975,20 @@ function App({ local, account, logout, expired }) {
                       : "Try another tab or browse available rides."
                   : "Try another date, route or time."}
               </p>
+              {!mine && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    plan({ ...query, via: "" });
+                    show("Offer a ride");
+                  }}
+                >
+                  <Plus />
+                  Offer a ride
+                </button>
+              )}
               <button
-                className="primary"
+                className={mine ? "primary" : "resetLink"}
                 onClick={() => {
                   search(defaults);
                   edit(defaults);
@@ -764,13 +996,13 @@ function App({ local, account, logout, expired }) {
                   go(false);
                 }}
               >
-                Browse today’s rides
+                {mine ? "Browse today’s rides" : "Reset search"}
               </button>
             </article>
           )}
         </div>
         <aside className={wide ? "wide" : ""}>
-          <RideMap rides={results} open={open} />
+          <RideMap rides={results} open={open} highlight={highlight} />
           <button
             className="float"
             aria-label="Toggle map size"
@@ -780,9 +1012,39 @@ function App({ local, account, logout, expired }) {
           </button>
         </aside>
       </main>
+      <AnimatePresence>
+        {!mine && comparisons.length > 0 && !modal && !wide && (
+          <motion.div
+            className="compareBar"
+            initial={{ y: 18, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 12, opacity: 0, transition: { duration: 0.14 } }}
+            transition={settle}
+          >
+            <Columns2 size={19} />
+            <span>
+              {comparisons.length === 1
+                ? "Pick one more ride"
+                : "2 rides selected"}
+            </span>
+            <button
+              className="primary"
+              disabled={comparisons.length < 2}
+              onClick={() => show("Compare rides")}
+            >
+              Compare
+            </button>
+            <button aria-label="Clear comparison" onClick={() => choose([])}>
+              <X />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <footer className="wrap">
         {account ? (
-          local ? (
+          room ? (
+            "Hoppr · Two-person demo"
+          ) : local ? (
             "Hoppr · Local test account"
           ) : (
             "Hoppr · RSET · College email verified"
@@ -796,26 +1058,33 @@ function App({ local, account, logout, expired }) {
           </>
         )}
       </footer>
-      {modal && (
-        <div
-          className="shade"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) show("");
-          }}
-        >
-          <div className="dialog" role="dialog" aria-label={modal}>
+      <AnimatePresence>
+        {modal && (
+          <Panel name={modal} close={() => show("")} key="panel">
             <div className="row title">
               <h2>{modal}</h2>
               <button aria-label="Close" onClick={() => show("")}>
                 <X />
               </button>
             </div>
+            {modal === "Compare rides" && (
+              <Comparison
+                rides={comparisons}
+                people={people}
+                qty={+query.count}
+                left={left}
+                time={time}
+                dateLabel={dateLabel}
+                open={open}
+              />
+            )}
             {modal === "Trip chat" &&
               ride &&
               (!ride.cancelled &&
+              !ride.completedAt &&
               (ride.driver === id || req?.status === "Confirmed") ? (
                 <Chat
-                  demo={!account}
+                  demo={!account || !!room}
                   ride={ride}
                   people={people}
                   id={id}
@@ -930,7 +1199,7 @@ function App({ local, account, logout, expired }) {
                     price: +v.price,
                     women: !!v.women,
                   };
-                  if (await save((d) => d.rides.push(r), "Ride published")) {
+                  if (await save((d) => publish(d, r), "Ride published")) {
                     go(true);
                     open(r);
                   }
@@ -1001,17 +1270,51 @@ function App({ local, account, logout, expired }) {
                 <button className="primary">Publish ride</button>
               </form>
             )}
+            {modal === "Route map" && ride && (
+              <React.Suspense fallback={<p>Opening map…</p>}>
+                <RouteView
+                  key={ride.id}
+                  ride={ride}
+                  driver={ride.driver === id}
+                  eligible={
+                    !!account &&
+                    !local &&
+                    (ride.driver === id || req?.status === "Confirmed")
+                  }
+                  active={
+                    !!ride.startedAt && !ride.cancelled && !ride.completedAt
+                  }
+                  back={() => show("Ride details")}
+                />
+              </React.Suspense>
+            )}
             {modal === "Ride details" && ride && (
               <>
                 {card(ride, true)}
-                {ride.via && <p>Via {ride.via}</p>}
+                <button className="routeNext" onClick={() => show("Route map")}>
+                  <MapIcon />
+                  {ride.startedAt &&
+                  !ride.completedAt &&
+                  !ride.cancelled &&
+                  account &&
+                  !local &&
+                  (ride.driver === id || req?.status === "Confirmed")
+                    ? "Live tracking"
+                    : "View route on map"}
+                  <ArrowRight />
+                </button>
+                {!ride.completedAt && !ride.cancelled && (
+                  <Pickup
+                    ride={ride}
+                    stop={req?.from || (ride.driver === id ? ride.from : from)}
+                  />
+                )}
                 <p>
-                  <MapPin /> {ride.note}
-                </p>
-                <p>
-                  <ShieldCheck /> Voluntary cost sharing · Directly with driver
+                  <ShieldCheck /> Suggested contribution paid directly to the
+                  driver
                 </p>
                 {!ride.cancelled &&
+                  !ride.completedAt &&
                   (ride.driver === id || req?.status === "Confirmed") && (
                     <div className="trip-actions">
                       <button
@@ -1021,13 +1324,30 @@ function App({ local, account, logout, expired }) {
                         <MessageCircle />
                         Trip chat {ride.messages?.length || ""}
                       </button>
-                      <button className="border" onClick={() => calendar(ride)}>
-                        <CalendarPlus />
-                        Add to calendar
-                      </button>
+                      {!ride.startedAt && (
+                        <button
+                          className="border"
+                          onClick={() => calendar(ride)}
+                        >
+                          <CalendarPlus />
+                          Add to calendar
+                        </button>
+                      )}
                     </div>
                   )}
-                {ride.cancelled ? (
+                {!ride.cancelled &&
+                  (ride.startedAt ||
+                    (ride.driver === id && passengers.length > 0)) && (
+                    <TripPanel
+                      key={"trip-" + ride.id}
+                      ride={ride}
+                      driver={ride.driver === id}
+                      request={req}
+                      passengers={passengers}
+                      act={act}
+                    />
+                  )}
+                {ride.startedAt ? null : ride.cancelled ? (
                   <h3>Ride cancelled</h3>
                 ) : ride.driver === id ? (
                   <>
@@ -1103,20 +1423,38 @@ function App({ local, account, logout, expired }) {
                   <p>This ride is reserved for women.</p>
                 ) : left(ride) > 0 ? (
                   <>
-                    {ride.via && (
+                    {(from !== ride.from || to !== ride.to) && (
                       <p>
                         Your trip · {from} → {to}
                       </p>
                     )}
-                    <label>
-                      Seats requested
-                      <select
-                        value={qty}
-                        onChange={(e) => count(+e.target.value)}
+                    <div className="quantity">
+                      <div>
+                        <b>Seats requested</b>
+                        <small>
+                          ₹{ride.price} × {qty} = ₹{ride.price * qty}
+                        </small>
+                      </div>
+                      <button
+                        className="border"
+                        aria-label="Remove seat"
+                        disabled={qty <= 1}
+                        onClick={() => count(qty - 1)}
                       >
-                        {numbers(left(ride))}
-                      </select>
-                    </label>
+                        −
+                      </button>
+                      <strong key={qty} className="countFlip">
+                        {qty}
+                      </strong>
+                      <button
+                        className="border"
+                        aria-label="Add seat"
+                        disabled={qty >= left(ride)}
+                        onClick={() => count(qty + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
                       className="primary full"
                       disabled={!qty || qty > left(ride)}
@@ -1153,7 +1491,7 @@ function App({ local, account, logout, expired }) {
                 ) : (
                   <p>Fully booked</p>
                 )}
-                {!ride.cancelled && (
+                {!ride.cancelled && !ride.completedAt && (
                   <button
                     className="full"
                     onClick={async () => {
@@ -1212,42 +1550,94 @@ function App({ local, account, logout, expired }) {
                 </button>
               </>
             )}
-            {modal === "Notifications" &&
-              (!inbox.length ? (
-                <p>You’re all caught up.</p>
-              ) : (
-                inbox.map((a, i) => (
-                  <button
-                    className="notice"
-                    key={i}
-                    onClick={() => open(rides.find((r) => r.id === a.ride))}
-                  >
-                    {a.text}
-                    <ArrowRight />
-                  </button>
-                ))
-              ))}
+            {modal === "Notifications" && (
+              <>
+                <h3>Route alerts</h3>
+                {routes.length ? (
+                  routes.map(({ from, to }) => (
+                    <div className="notice row" key={from + to}>
+                      <button
+                        onClick={() => {
+                          const next = { ...defaults, date: day(), from, to };
+                          search(next);
+                          edit(next);
+                          apply(all);
+                          go(false);
+                          show("");
+                        }}
+                      >
+                        {from} → {to}
+                      </button>
+                      <button
+                        aria-label={"Remove alert for " + to}
+                        onClick={() => follow(from, to)}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>
+                    Choose a destination and select Notify me to follow a route.
+                  </p>
+                )}
+                <h3>Updates</h3>
+                {!inbox.length ? (
+                  <p>You’re all caught up.</p>
+                ) : (
+                  inbox.map((a, i) => (
+                    <button
+                      className="notice"
+                      key={i}
+                      onClick={() => {
+                        if (a.route) {
+                          const next = {
+                            ...defaults,
+                            ...a.route,
+                            date: rides[a.ride].date,
+                          };
+                          edit(next);
+                          search(next);
+                          apply(all);
+                          go(false);
+                        }
+                        open(rides.find((r) => r.id === a.ride));
+                      }}
+                    >
+                      {a.text}
+                      <ArrowRight />
+                    </button>
+                  ))
+                )}
+              </>
+            )}
             {modal === "My profile" && (
               <>
                 <Person p={me} />
                 <p>
-                  {account
-                    ? account.email +
-                      (local ? " · Local test account" : " · Email verified")
-                    : "RSET · Demo student account"}
+                  {room
+                    ? "Sample profile · Two-person demo"
+                    : account
+                      ? account.email +
+                        (local ? " · Local test account" : " · Email verified")
+                      : "RSET · Demo student account"}
                 </p>
                 <button
                   className="border"
                   style={{ marginBottom: 20 }}
                   onClick={logout}
                 >
-                  {account ? "Log out" : "Exit demo"}
+                  {account && !room ? "Log out" : "Exit demo"}
                 </button>
                 <form
                   onSubmit={(e) => {
                     const v = formData(e);
                     localStorage[
-                      (account ? "collegeContact" : "contact") + id
+                      (room
+                        ? "rehearsalContact"
+                        : account
+                          ? "collegeContact"
+                          : "contact") + id
                     ] = v.contact;
                     notify("Saved on this device");
                   }}
@@ -1260,7 +1650,11 @@ function App({ local, account, logout, expired }) {
                       pattern="[+0-9 ]{7,16}"
                       defaultValue={
                         localStorage[
-                          (account ? "collegeContact" : "contact") + id
+                          (room
+                            ? "rehearsalContact"
+                            : account
+                              ? "collegeContact"
+                              : "contact") + id
                         ]
                       }
                     />
@@ -1353,15 +1747,50 @@ function App({ local, account, logout, expired }) {
                 <button className="primary">Create profile</button>
               </form>
             )}
-          </div>
-        </div>
-      )}
-      {msg && (
-        <div className="toast" role="status">
-          {msg}
-        </div>
-      )}
+          </Panel>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {msg && (
+          <motion.div
+            key={msg}
+            className="toast"
+            role="status"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={settle}
+            exit={{ opacity: 0, y: 6, transition: { duration: 0.14 } }}
+          >
+            {msg}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<Access App={App} />);
+function Root() {
+  const params = new URLSearchParams(location.search);
+  const room = params.get("sandbox");
+  if (params.has("rehearsal")) return <Rehearsal />;
+  if (room && /^[a-f0-9-]{36}$/.test(room)) {
+    const leave = () =>
+      parent === window
+        ? location.assign("/")
+        : parent.postMessage({ room, exit: true }, location.origin);
+    return (
+      <App
+        room={room}
+        local
+        account={{ id: Number(params.get("role") === "1") }}
+        logout={leave}
+        expired={leave}
+      />
+    );
+  }
+  return <Access App={App} />;
+}
+createRoot(document.getElementById("root")).render(
+  <MotionConfig reducedMotion="user">
+    <Root />
+  </MotionConfig>,
+);

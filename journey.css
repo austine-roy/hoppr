@@ -1,0 +1,544 @@
+.ticket {
+  padding: 23px 24px 17px;
+  box-shadow: 0 3px 8px #17203204;
+}
+.schedule {
+  display: grid;
+  grid-template-columns: 26% 1fr auto;
+  align-items: start;
+  gap: 13px;
+}
+.departure b,
+.fare b {
+  font-size: 25px;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  font-weight: 780;
+}
+.departure b span {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.departure small,
+.fare small {
+  font-weight: 550;
+  margin-top: 6px;
+}
+.fare {
+  text-align: right;
+}
+.fare small {
+  justify-content: flex-end;
+}
+.stops {
+  padding-left: 23px;
+  position: relative;
+  line-height: 1.4;
+  font-weight: 730;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.stops:before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 10px;
+  bottom: 10px;
+  border-left: 2px dotted #adb4bf;
+}
+.stops div {
+  position: relative;
+}
+.stops div + div {
+  margin-top: 14px;
+}
+.stops div:before {
+  content: "";
+  position: absolute;
+  top: 0.4em;
+  left: -23px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--red);
+  background: var(--surface);
+}
+.stops div:last-child:before {
+  background: var(--red);
+  box-shadow: inset 0 0 0 1.5px var(--surface);
+}
+.stops small {
+  margin: 4px 0;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.amenities,
+.amenities > span,
+.host,
+.quantity,
+.compareBar,
+.pickup a {
+  display: flex;
+  align-items: center;
+}
+.amenities {
+  gap: 15px;
+  flex-wrap: wrap;
+  margin: 17px 0;
+  color: var(--gray);
+  font-size: 13px;
+  font-weight: 570;
+}
+.amenities > span {
+  gap: 6px;
+}
+.amenities .last {
+  color: var(--action);
+}
+.host {
+  gap: 10px;
+  border-top: 1px solid var(--edge);
+  padding-top: 15px;
+  flex-wrap: wrap;
+}
+.host .person img,
+.host .avatar {
+  width: 39px;
+  height: 39px;
+}
+.host strong {
+  font-size: 14px;
+}
+.host small {
+  font-size: 12px;
+}
+.host .link {
+  height: 37px;
+  background: var(--soft);
+  color: var(--action);
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.host .link:hover {
+  filter: brightness(0.95);
+}
+.comparePick {
+  font-size: 12px;
+  color: var(--gray);
+  margin-left: auto;
+  gap: 6px;
+}
+.comparePick svg {
+  width: 16px;
+}
+.comparePick + .link {
+  margin-left: 10px;
+}
+.comparePick[aria-pressed="true"] {
+  color: var(--action);
+}
+.ticket.picked {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+.pin.lit {
+  background: var(--red);
+  transform-origin: center;
+  outline: 4px solid #fa542538;
+}
+.compareBar {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: 23px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 650;
+  gap: 14px;
+  white-space: nowrap;
+  padding: 10px 16px;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px #1113;
+}
+.compareBar .primary {
+  height: 37px;
+  font-size: 13px;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.option {
+  border-radius: 15px;
+  border: 1px solid var(--edge);
+  padding: 15px;
+  display: grid;
+  grid-row: span 9;
+  grid-template-rows: subgrid;
+  font-size: 14px;
+  font-weight: 620;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.option img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.option strong {
+  font-size: 21px;
+}
+.option small {
+  font-size: 12px;
+  margin: 0 0 3px;
+}
+.option span {
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--green);
+}
+.dialog[aria-label="Compare rides"] {
+  width: min(100%, 550px);
+}
+.dialog .ticket {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.detail .host {
+  padding: 14px 0;
+}
+.detail .schedule {
+  grid-template-columns: 29% 1fr auto;
+}
+.detail .departure b {
+  font-size: 21px;
+}
+.detail .stops {
+  font-size: 14px;
+}
+.pickup {
+  background: color-mix(in srgb, var(--edge), transparent 61%);
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.pickup small {
+  margin: 0 0 2px;
+}
+.pickup .row > svg {
+  color: var(--red);
+}
+.pickup a {
+  margin-left: auto;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--action);
+  font-weight: 680;
+  font-size: 13px;
+}
+.pickup p {
+  margin: 10px 0 0;
+}
+.quantity {
+  gap: 15px;
+  margin-top: 19px;
+}
+.quantity div {
+  margin-right: auto;
+}
+.quantity button {
+  width: 35px;
+  height: 35px;
+  font-size: 19px;
+}
+body:has(.shade) {
+  overflow: hidden;
+}
+button:focus-visible,
+a:focus-visible,
+.sort:focus-within {
+  outline: 3px solid var(--red);
+  outline-offset: 3px;
+}
+.authbar .logo {
+  gap: 0;
+}
+.authbar .logo svg {
+  margin-right: 6px;
+}
+.entry {
+  max-width: 435px;
+}
+.authbar button,
+.theme {
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.gate .poster {
+  box-shadow: inset 0 0 0 1px #b6691c10;
+}
+.entry .demoLink {
+  background: var(--soft);
+  color: var(--action);
+  height: 45px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+}
+.entry .primary {
+  box-shadow: 0 5px 13px #f4512220;
+}
+@media (max-width: 1080px) {
+  .comparePick span {
+    display: none;
+  }
+  .comparePick + .link {
+    margin-left: 0;
+  }
+}
+@media (max-width: 710px) {
+  .ticket:not(.detail) {
+    padding: 17px 14px 14px;
+  }
+  .schedule,
+  .detail .schedule {
+    gap: 7px;
+    grid-template-columns: 26% 1fr auto;
+  }
+  .stops,
+  .detail .stops {
+    font-size: 14px;
+    padding-left: 18px;
+  }
+  .stops div:before {
+    left: -18px;
+    height: 6px;
+    width: 6px;
+  }
+  .stops:before {
+    left: 4px;
+  }
+  .departure b,
+  .detail .departure b,
+  .fare b {
+    font-size: 19px;
+  }
+  .departure b span {
+    font-size: 11px;
+  }
+  .departure small,
+  .fare small {
+    font-size: 11px;
+  }
+  .amenities {
+    gap: 9px;
+    font-size: 11px;
+    margin: 14px 0;
+  }
+  .amenities .tag {
+    max-width: none;
+  }
+  .host {
+    gap: 4px;
+    padding-top: 12px;
+  }
+  .host .person img,
+  .host .avatar {
+    height: 33px;
+    width: 33px;
+  }
+  .host strong {
+    font-size: 12px;
+  }
+  .host small {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .host .link {
+    padding: 0 8px;
+    font-size: 12px;
+    height: 32px;
+  }
+  .host .link svg {
+    width: 14px;
+  }
+  .comparePick {
+    width: 26px;
+  }
+  .compareBar {
+    bottom: 71px;
+    gap: 9px;
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+  .compareBar .primary {
+    padding: 0 12px;
+  }
+  .option {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .option .primary {
+    padding: 0 6px;
+  }
+  .option img {
+    display: none;
+  }
+  .pickup {
+    padding: 12px;
+  }
+  .theme {
+    border: 0;
+    width: 22px;
+  }
+  .dialog .pickup p,
+  .dialog .pickup a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .host .link svg,
+  .host .verified,
+  .departure svg {
+    display: none;
+  }
+  .host .person img {
+    width: 28px;
+    height: 28px;
+  }
+  .host .person {
+    gap: 5px;
+  }
+  .host .link {
+    font-size: 11px;
+  }
+  .detail .departure b,
+  .departure b {
+    font-size: 16px;
+  }
+  .detail .stops {
+    font-size: 13px;
+  }
+}
+.watch {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 15px 17px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 14px;
+}
+.watch .border {
+  flex-shrink: 0;
+  color: var(--action);
+}
+.watch button[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--mint);
+  border-color: transparent;
+}
+.empty {
+  text-align: center;
+  padding: 38px 15px;
+}
+.emptyIcon {
+  background: var(--soft);
+  color: var(--action);
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  margin: auto;
+}
+.empty button {
+  margin: auto;
+}
+.empty button.resetLink {
+  margin-top: 15px;
+  font-size: 14px;
+  color: var(--gray);
+}
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 14px 0;
+}
+.replies button {
+  color: var(--action);
+  background: var(--soft);
+  border-radius: 18px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+@media (max-width: 710px) {
+  .watch {
+    font-size: 12px;
+    padding: 12px;
+  }
+  .watch small {
+    font-size: 10px;
+  }
+  .watch button {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+}
+.tripPanel {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 18px;
+  margin: 20px 0;
+}
+.tripPanel > .row {
+  color: var(--green);
+  font-size: 18px;
+}
+.tripSummary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 13px;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.feedback {
+  text-align: center;
+}
+.feedback .row {
+  justify-content: center;
+  gap: 4px;
+}
+.feedback button:not(.primary) {
+  padding: 5px;
+  color: #f3a817;
+  opacity: 1;
+  margin: 0 !important;
+}
+.feedback button svg {
+  width: 30px;
+  height: 30px;
+}
+.link[data-status="Completed"],
+.link[data-status="On the way"] {
+  background: var(--mint);
+  color: var(--green);
+}

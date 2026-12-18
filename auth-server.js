@@ -1,3 +1,6 @@
+import { roadRoute } from "./routing.js";
+import { positions } from "./positions.js";
+import { tripAction } from "./trips.js";
 import { DatabaseSync } from "node:sqlite";
 import {
   randomBytes,
@@ -87,6 +90,7 @@ export function auth(env, local = false) {
     if (++limits.get(key).n > count)
       fail(429, "Too many attempts. Please try again later.");
   }
+  const locations = positions();
   let active = 0;
   return async (req, res, next) => {
     if (req.url.startsWith("/demo")) return next();
@@ -145,27 +149,63 @@ export function auth(env, local = false) {
               ? "; Secure"
               : ""),
         );
+      if (!post && path.startsWith("/route/")) {
+        const route = await roadRoute(path.slice(7), env.ROUTING_URL);
+        res.setHeader("Cache-Control", "private, max-age=1800");
+        return send(route);
+      }
+      if (/^\/tracking\/\d+$/.test(path)) {
+        if (!user || local)
+          fail(403, "Sign in with a verified account to use live location.");
+        const data = JSON.parse(sql("SELECT data FROM network").get().data);
+        return send(
+          locations.access({
+            data,
+            id: Number(path.slice(10)),
+            user: user.id,
+            session: key,
+            body: v,
+            post,
+          }),
+        );
+      }
       if (path === "/session") return send({ user, domain, local });
       if (path === "/logout" && post) {
         sql("DELETE FROM sessions WHERE key=?").run(key);
+        locations.forgetSession(key);
         cookie("", 0);
         return send({});
       }
       if (path === "/campus") {
         if (!user || (post && v.uid !== user.id)) fail(401, "Sign in again.");
-        let { version, data } = sql("SELECT * FROM network").get();
-        const d = JSON.parse(data);
-        if (post) {
-          if (version !== v.version) res.statusCode = 409;
-          else {
-            change(d, user.id, v.data);
-            sql("UPDATE network SET version=?,data=?").run(
-              ++version,
-              JSON.stringify(d),
-            );
-          }
+        const { version, data } = sql("SELECT * FROM network").get();
+        if (
+          !post &&
+          req.headers["if-none-match"] === '"' + user.id + "-" + version + '"'
+        ) {
+          res.statusCode = 304;
+          return res.end();
         }
-        return send({ version, data: view(d, user.id), uid: user.id });
+        if (post && v.version === version) {
+          const updated = JSON.parse(data);
+          if (v.trip) tripAction(updated, user.id, v.trip);
+          else change(updated, user.id, v.data);
+          const written = sql(
+            "UPDATE network SET version=version+1,data=? WHERE version=?",
+          ).run(JSON.stringify(updated), version);
+          if (!written.changes) res.statusCode = 409;
+          else if (v.trip?.action === "complete") locations.drop(v.trip.ride);
+        } else if (post) res.statusCode = 409;
+        const latest = post
+          ? sql("SELECT * FROM network").get()
+          : { version, data };
+        res.setHeader("ETag", '"' + user.id + "-" + latest.version + '"');
+        const d = JSON.parse(latest.data);
+        return send({
+          version: latest.version,
+          data: view(d, user.id),
+          uid: user.id,
+        });
       }
       if (!post || !["/login", "/code", "/signup", "/reset"].includes(path))
         fail(404, "Unknown request");
@@ -275,16 +315,16 @@ export function auth(env, local = false) {
         )
           fail(400, "Code expired. Try again.");
         if (path === "/signup") {
-          const d = JSON.parse(sql("SELECT data FROM network").get().data);
-          id = d.people.length;
-          d.people.push({
-            name: v.name.trim(),
-            dept: v.dept.trim(),
-            year: +v.year,
-            women: !!v.women,
-          });
           db.exec("BEGIN IMMEDIATE");
           try {
+            const d = JSON.parse(sql("SELECT data FROM network").get().data);
+            id = d.people.length;
+            d.people.push({
+              name: v.name.trim(),
+              dept: v.dept.trim(),
+              year: +v.year,
+              women: !!v.women,
+            });
             sql("INSERT INTO users VALUES(?,?,?,?)").run(
               id,
               email,
@@ -305,6 +345,8 @@ export function auth(env, local = false) {
             digest,
             id,
           );
+          for (const row of sql("SELECT key FROM sessions WHERE uid=?").all(id))
+            locations.forgetSession(row.key);
           sql("DELETE FROM sessions WHERE uid=?").run(id);
         }
       }
