@@ -53,10 +53,11 @@ function setup(server) {
 }
 export default {
   server: {
-    fs: {
-      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/*.sqlite*"],
-    },
+  allowedHosts: ["hoppr-dhs4.onrender.com"],
+  fs: {
+    deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/*.sqlite*"],
   },
+},
   plugins: [
     { name: "demo", configureServer: setup, configurePreviewServer: setup },
   ],
