@@ -85,3 +85,84 @@ test("Location expires after 30s and an old sharing token cannot restart it", ()
   assert.equal(location.access({ ...read, now: 30100 }).fix, null);
   assert.throws(() => location.access({ ...req, body, now: 30200 }));
 });
+test("Only participants see proposals and booking uses server-approved terms", () => {
+  const d = structuredClone(initial),
+    r = d.rides[0];
+  const act = (actor, op, topic, value) =>
+    tripAction(d, actor, {
+      ride: 0,
+      action: "negotiate",
+      proposal: { user: 0, op, topic, value },
+    });
+  const book = () => {
+    const next = structuredClone(view(d, 0));
+    next.requests.push({
+      ride: 0,
+      from: r.from,
+      to: r.to,
+      count: 1,
+      terms: { price: 1 },
+    });
+    change(d, 0, next);
+  };
+  act(0, "propose", "pickup", "North gate");
+  assert.equal(view(d, 2).talks.length, 0);
+  assert.throws(() => act(0, "accept"));
+  assert.throws(() => act(2, "accept"));
+  assert.throws(book);
+  act(1, "accept");
+  act(0, "propose", "dropoff", "Station");
+  act(1, "decline");
+  act(0, "propose", "other", "Bag");
+  act(0, "withdraw");
+  assert.throws(() => act(0, "propose", "price", 40));
+  act(0, "propose", "price", 25);
+  act(1, "accept");
+  book();
+  assert.deepEqual(d.requests[0].terms, { pickup: "North gate", price: 25 });
+  assert.throws(() => act(0, "message", "chat", "Hello"));
+});
+test("Passenger ratings are driver-only, once per completed booking and independent of driver ratings", () => {
+  const d = structuredClone(initial);
+  d.requests.push(
+    ...[0, 2, 3].map((user) => ({
+      user,
+      ride: 0,
+      status: user === 3 ? "Pending" : "Confirmed",
+      count: 1,
+    })),
+  );
+  const rate = (user, passenger, stars) =>
+    tripAction(d, user, { action: "ratePassenger", ride: 0, passenger, stars });
+  tripAction(d, 1, { ride: 0, action: "start" });
+  assert.throws(() => rate(1, 0, 5));
+  tripAction(d, 1, { ride: 0, action: "complete" });
+  assert.throws(() => rate(0, 2, 4));
+  assert.throws(() => rate(1, 3, 4));
+  assert.throws(() => rate(1, 0, 6));
+  rate(1, 0, 4);
+  rate(1, 2, 5);
+  assert.throws(() => rate(1, 0, 3));
+  assert.equal(view(d, 0).requests[0].passengerStars, undefined);
+  assert.equal(view(d, 1).requests[0].passengerStars, 4);
+  assert.equal(d.people[2].passengerRating, 5);
+  assert.equal(d.people[0].passengerRating, 4);
+});
+test("A previous passenger's review is readable before booking without their booking details", () => {
+  const d = structuredClone(initial);
+  d.requests.push({ ride: 0, user: 0, status: "Confirmed", count: 1 });
+  const rate = (review) =>
+    tripAction(d, 0, { ride: 0, action: "rate", stars: 4, review });
+  assert.throws(() => rate("Too early"));
+  tripAction(d, 1, { ride: 0, action: "start" });
+  tripAction(d, 1, { ride: 0, action: "complete" });
+  assert.throws(() => rate("x".repeat(401)));
+  rate("  On time  ");
+  const visitor = view(d, 2);
+  assert.equal(visitor.requests.length, 0);
+  assert.equal(visitor.reviews.length, 1);
+  const { month, ...review } = visitor.reviews[0];
+  assert.ok(month);
+  assert.deepEqual(review, { stars: 4, driver: 1, text: "On time" });
+  assert.throws(() => rate("Again"));
+});

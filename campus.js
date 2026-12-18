@@ -1,3 +1,5 @@
+import { driverReviews } from "./reviews.js";
+import { termsFor } from "./bargaining.js";
 import { publish } from "./routes.js";
 import { places, day } from "./data.js";
 const valid = (condition) => {
@@ -21,6 +23,10 @@ function available(d, r) {
 }
 export function view(d, i) {
   return {
+    reviews: driverReviews(d),
+    talks: (d.talks ?? []).filter(
+      (t) => t.user === i || d.rides[t.ride].driver === i,
+    ),
     people: d.people.map(({ saved, recent, routes, ...p }, j) =>
       i === j ? { ...p, saved, recent, routes } : p,
     ),
@@ -31,7 +37,9 @@ export function view(d, i) {
     })),
     requests: d.requests
       .filter((q) => q.user === i || d.rides[q.ride].driver === i)
-      .map(({ stars, ...q }) => (q.user === i ? { ...q, stars } : q)),
+      .map(({ stars, passengerStars, review, ...q }) =>
+        q.user === i ? { ...q, stars, review } : { ...q, passengerStars },
+      ),
     alerts: d.alerts.filter((a) => a.user === i),
   };
 }
@@ -149,7 +157,16 @@ export function change(d, i, next) {
           (q) => q.ride === ride && q.user === i && q.status !== "Cancelled",
         ),
     );
-    d.requests.push({ ride, from, to, count, user: i, status: "Pending" });
+    valid(!d.talks?.some((t) => t.user === i && t.ride === ride && t.pending));
+    d.requests.push({
+      ride,
+      from,
+      to,
+      count,
+      user: i,
+      terms: { ...termsFor(d, ride, i) },
+      status: "Pending",
+    });
     alert(r.driver, r, name + " requested " + count + " seat(s) to " + to);
     return;
   }

@@ -59,12 +59,16 @@ try {
   await click(rider, "My rides");
   await rider.locator("article .link").click();
   await click(rider, "5 stars");
+  await rider.locator(".reviewField textarea").fill("Easy pickup");
   await click(rider, "Submit rating");
   await rider.getByText("Thanks for your feedback").waitFor();
   await rider.screenshot({ path: "/tmp/hoppr-review.png" });
   const state = await (await driver.request.get(url + "/api/campus")).json();
   assert.equal(state.data.people[0].rating, 5);
   assert.equal(state.data.requests[0].stars, undefined);
+  assert.equal(state.data.requests[0].review, undefined);
+  assert.equal(state.data.reviews[0].text, "Easy pickup");
+  assert.equal(state.data.reviews[0].user, undefined);
   const replay = await rider.request.post(url + "/api/campus", {
     data: {
       version: state.version,

@@ -11,17 +11,22 @@ import Brand from "./brand";
 import "./rehearsal.css";
 const roles = ["Passenger", "Driver"];
 const steps = [
-  ["Request a seat", 0, "Open the Edappally Metro ride and request a seat."],
+  [
+    "Request a seat",
+    0,
+    "Negotiate with the driver or request a seat directly.",
+  ],
   ["Review request", 1, "Approve the passenger’s request in My rides."],
   ["Meet at pickup", 1, "Try trip chat, then start the ride."],
   ["On the way", 1, "Open the route preview or complete the trip."],
-  ["Rate the driver", 0, "Choose a star rating and submit your feedback."],
+  ["Rate the driver", 0, "Passengers and drivers can now rate each other."],
   ["Trip complete", 0, "Both sides have updated. Restart to run another trip."],
   [
     "Ride closed",
     0,
     "This booking was cancelled or declined. Restart to try again.",
   ],
+  ["Review proposal", 1, "Open the driver’s ride to chat, accept or decline."],
 ];
 export function Rehearsal() {
   const [room, setRoom] = useState(() => {
@@ -68,6 +73,7 @@ export function Rehearsal() {
       location.origin,
     );
   }
+  const progress = stage === 7 ? 0 : stage;
   const [label, who, hint] = steps[stage];
   return (
     <div className="rehearsal">
@@ -112,14 +118,14 @@ export function Rehearsal() {
               className={
                 stage === 6
                   ? ""
-                  : stage > n
+                  : progress > n
                     ? "passed"
-                    : stage === n
+                    : progress === n
                       ? "current"
                       : ""
               }
             >
-              {stage !== 6 && stage > n ? <Check size={14} /> : n + 1}
+              {stage !== 6 && progress > n ? <Check size={14} /> : n + 1}
             </span>
           ))}
         </div>
@@ -127,7 +133,7 @@ export function Rehearsal() {
           <strong>{label}</strong>
           <p>{hint}</p>
         </div>
-        {stage < 5 && (
+        {progress < 5 && (
           <button
             className="primary"
             disabled={!ready[who]}
@@ -145,7 +151,7 @@ export function Rehearsal() {
             onClick={() => setRole(i)}
           >
             {name}
-            {who === i && stage < 5 && " •"}
+            {who === i && progress < 5 && " •"}
           </button>
         ))}
       </div>

@@ -1,0 +1,108 @@
+.driverProfile .back {
+  margin: 0 0 22px;
+}
+.driverProfile .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 18px;
+}
+.driverProfile .person strong {
+  font-size: 20px;
+}
+.driverFacts,
+.driverFacts span,
+.driverStats strong,
+.driverReview > div,
+.driverReview span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.driverFacts {
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  color: var(--gray);
+  font-size: 13px;
+}
+.driverFacts svg {
+  width: 17px;
+  height: 17px;
+}
+.driverStats {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  background: var(--wash);
+  border-radius: 16px;
+  text-align: center;
+  padding: 16px 0;
+  color: var(--gray);
+  font-size: 12px;
+  margin-bottom: 26px;
+}
+.driverStats strong {
+  justify-content: center;
+  font-size: 22px;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.driverStats strong svg {
+  width: 19px;
+}
+.driverStats > div + div {
+  border-left: 1px solid var(--edge);
+}
+.driverProfile article.driverReview {
+  padding: 16px;
+  margin: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.driverProfile small + .driverReview {
+  margin-top: 14px;
+}
+.driverReview > div {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.driverReview span {
+  gap: 3px;
+  color: #ed9d10;
+}
+.driverProfile .driverReview p {
+  display: block;
+  margin: 0;
+  color: inherit;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 15px;
+}
+.feedback .reviewField {
+  display: block;
+  text-align: left;
+  margin: 14px 0;
+  color: var(--gray);
+  font-size: 12px;
+}
+.reviewField textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+.detail .host .profileLink {
+  margin-left: auto;
+  color: var(--action);
+  font-size: 13px;
+  min-height: 44px;
+}
+.profileLink svg {
+  width: 16px;
+}

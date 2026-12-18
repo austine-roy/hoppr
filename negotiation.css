@@ -1,0 +1,99 @@
+.bargain .back {
+  margin-bottom: 14px;
+}
+.counterparty {
+  font-size: 13px;
+  color: var(--gray);
+  line-height: 1.5;
+}
+.bargain h3 {
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+.topic {
+  width: 100%;
+  padding: 20px 0;
+  text-align: left;
+  justify-content: start;
+  gap: 15px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 15px;
+}
+.topic svg {
+  color: var(--gray);
+  width: 21px;
+}
+.topic svg:last-child {
+  margin-left: auto;
+  width: 17px;
+}
+.bookingActions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 9px;
+  position: sticky;
+  bottom: -1px;
+  background: var(--surface);
+  padding: 14px 0 6px;
+  margin-top: 10px;
+}
+.bookingActions button {
+  height: 48px;
+  padding: 0 8px;
+  font-size: 14px;
+  margin: 0;
+}
+.bookingActions .border {
+  color: var(--action);
+  border-color: currentColor;
+}
+.terms,
+.decision {
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.terms {
+  background: var(--mint);
+  color: var(--green);
+}
+.terms b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.decision {
+  background: var(--wash);
+}
+.decision button,
+.decision .row {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.decision .primary {
+  padding: 0 12px;
+}
+.talkLog {
+  max-height: 29dvh;
+  overflow: auto;
+  margin: 14px 0;
+}
+.bargain .fine {
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .bookingActions button {
+    font-size: 13px;
+  }
+  .topic {
+    font-size: 14px;
+  }
+  .decision .row button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}

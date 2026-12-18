@@ -1,3 +1,7 @@
+import DriverProfile, { sampleReviews } from "./driver-profile";
+import { driverReviews } from "./reviews.js";
+import { Negotiation, Terms } from "./negotiation";
+import { termsFor } from "./bargaining";
 import { Rehearsal } from "./rehearsal";
 import {
   motion,
@@ -112,7 +116,8 @@ const initials = (name) =>
     .map((n) => n[0])
     .join("")
     .toUpperCase();
-function Person({ p }) {
+function Person({ p, passenger, completed, hideRating }) {
+  const score = passenger ? p.passengerRating : p.rating;
   return (
     <div className="row person">
       <b className="avatar" data-tone={p.name.charCodeAt(1) % 4}>
@@ -123,14 +128,19 @@ function Person({ p }) {
           {p.name} <BadgeCheck className="verified" size={17} />
         </strong>
         <small>
-          {p.rating && (
+          {!hideRating && score && (
             <>
-              <Star size={14} fill="#ffb41e" stroke="#ffb41e" /> {p.rating}{" "}
-              <i>·</i>{" "}
+              <Star size={14} fill="#ffb41e" stroke="#ffb41e" /> {score}
+              {passenger ? " as passenger" : ""} <i>·</i>{" "}
             </>
           )}
           {p.dept} · Year {p.year}
         </small>
+        {completed != null && (
+          <small>
+            {completed} {completed === 1 ? "ride" : "rides"} completed
+          </small>
+        )}
       </div>
     </div>
   );
@@ -172,6 +182,8 @@ function App({ local, account, logout, expired, room }) {
     [sort, order] = state("Departure"),
     [qty, count] = state(1),
     [msg, tell] = state(""),
+    [peer, setPeer] = state(null),
+    [topicMode, setTopicMode] = state(""),
     [offer, plan] = state(defaults),
     [wide, expand] = state(false);
   const timer = useRef(),
@@ -205,7 +217,11 @@ function App({ local, account, logout, expired, room }) {
                 ? 2
                 : q?.status === "Pending"
                   ? 1
-                  : 0;
+                  : d.talks?.some(
+                        (t) => t.ride === 0 && t.user === 0 && t.pending,
+                      )
+                    ? 7
+                    : 0;
     parent.postMessage({ room, stage }, location.origin);
   }, [snapshot, room, id]);
   useEffect(() => {
@@ -312,8 +328,28 @@ function App({ local, account, logout, expired, room }) {
     };
   }, []);
   if (!snapshot) return <Loading error={msg} />;
-  const { people, rides, requests, alerts } = snapshot.data,
-    me = people[id] || people[0];
+  const { people: members, rides, requests, alerts } = snapshot.data;
+  const samples = account ? [] : sampleReviews();
+  const reviews = account
+    ? (snapshot.data.reviews ?? [])
+    : [...driverReviews(snapshot.data), ...samples];
+  const byDriver = new Map();
+  for (const review of reviews) {
+    if (!byDriver.has(review.driver)) byDriver.set(review.driver, []);
+    byDriver.get(review.driver).push(review);
+  }
+  const people = members.map((p, i) => {
+    const list = byDriver.get(i);
+    return {
+      ...p,
+      rating: list
+        ? Number(
+            (list.reduce((n, v) => n + v.stars, 0) / list.length).toFixed(1),
+          )
+        : undefined,
+    };
+  });
+  const me = people[id] || people[0];
   async function save(fn, message, close = true) {
     if (busy.current) return;
     busy.current = true;
@@ -337,19 +373,23 @@ function App({ local, account, logout, expired, room }) {
     }
     return ok;
   }
-  async function act(action, stars) {
-    const trip = { ride: selected, action, stars };
+  async function act(action, stars, proposal, passenger, review) {
+    const trip = { ride: selected, action, stars, proposal, passenger, review };
     const message =
-      action === "rate"
-        ? "Rating saved"
-        : action === "start"
-          ? "Trip started"
-          : "Trip completed";
+      action === "negotiate"
+        ? ""
+        : action === "rate" || action === "ratePassenger"
+          ? "Rating saved"
+          : action === "start"
+            ? "Trip started"
+            : "Trip completed";
     if (!account) return save((d) => tripAction(d, id, trip), message, false);
     if (busy.current) return;
     busy.current = true;
     try {
-      if (await sync({ version: snapshot.version, trip })) notify(message);
+      const ok = await sync({ version: snapshot.version, trip });
+      if (ok && message) notify(message);
+      return ok;
     } finally {
       busy.current = false;
     }
@@ -369,8 +409,25 @@ function App({ local, account, logout, expired, room }) {
     r.driver === id && !r.cancelled
       ? requests.filter((q) => q.ride === r.id && q.status === "Pending").length
       : 0;
+  const completedByDriver = new Map();
+  for (const r of rides)
+    if (r.completedAt && !r.cancelled)
+      completedByDriver.set(
+        r.driver,
+        (completedByDriver.get(r.driver) ?? 0) + 1,
+      );
+  for (const v of samples)
+    completedByDriver.set(v.driver, (completedByDriver.get(v.driver) ?? 0) + 1);
+  const conversations = (snapshot.data.talks ?? []).filter(
+    (t) => t.user === id || rides[t.ride]?.driver === id,
+  );
   const categories = {
-    All: (r) => r.driver === id || booking(r),
+    All: (r) =>
+      r.driver === id ||
+      booking(r) ||
+      (!r.startedAt &&
+        !r.cancelled &&
+        conversations.some((t) => t.ride === r.id)),
     Requests: (r) =>
       waiting(r) > 0 || (!r.cancelled && booking(r)?.status === "Pending"),
     Completed: (r) =>
@@ -424,7 +481,13 @@ function App({ local, account, logout, expired, room }) {
       false,
     );
   }
+  function pricedRide(r) {
+    const price =
+      booking(r)?.terms?.price ?? termsFor(snapshot.data, r.id, id).price;
+    return price == null ? r : { ...r, price };
+  }
   const results = rides
+    .map(pricedRide)
     .filter((r) =>
       mine
         ? categories[tab](r)
@@ -460,6 +523,19 @@ function App({ local, account, logout, expired, room }) {
       (q) => q.ride === selected && q.status === "Confirmed",
     ),
     inbox = alerts.filter((a) => a.user === id);
+  const talks = conversations.filter((t) => t.ride === selected);
+  const mineTalk = talks.find((t) => t.user === id);
+  const terms = req?.terms ?? mineTalk?.terms ?? {};
+  const price = terms.price ?? ride?.price;
+  const submitted = (user) =>
+    requests.some(
+      (q) => q.ride === selected && q.user === user && q.status !== "Cancelled",
+    );
+  function discuss(user, mode = "") {
+    setPeer(user);
+    setTopicMode(mode);
+    show("Negotiate");
+  }
   const from =
     ride?.via && ride.via === query.from && query.to !== ride.via
       ? query.from
@@ -483,6 +559,21 @@ function App({ local, account, logout, expired, room }) {
     page(true);
     expand(false);
     notify("Viewing as " + people[i].name);
+  }
+  function demoSwitch(target) {
+    if (account) return null;
+    return (
+      <button
+        className="border full"
+        onClick={() => {
+          switchTo(target);
+          count(1);
+          show("Ride details");
+        }}
+      >
+        Demo · Switch to {people[target].name}
+      </button>
+    );
   }
   function update(q, status) {
     save(
@@ -542,12 +633,27 @@ function App({ local, account, logout, expired, room }) {
           </button>
         )}
         <Timeline
-          ride={r}
+          ride={detail ? pricedRide(r) : r}
           time={time}
           dateLabel={dateLabel}
           qty={detail || mine ? 1 : +query.count}
           left={left(r)}
-          driver={<Person p={people[r.driver]} />}
+          driver={
+            <>
+              <Person
+                p={people[r.driver]}
+                completed={completedByDriver.get(r.driver) ?? 0}
+              />
+              {detail && (
+                <button
+                  className="profileLink"
+                  onClick={() => show("Driver profile")}
+                >
+                  Profile &amp; reviews <ArrowRight />
+                </button>
+              )}
+            </>
+          }
           save={
             <>
               {" "}
@@ -1288,9 +1394,39 @@ function App({ local, account, logout, expired, room }) {
                 />
               </React.Suspense>
             )}
+            {modal === "Driver profile" && ride && (
+              <DriverProfile
+                person={<Person p={people[ride.driver]} hideRating />}
+                completed={completedByDriver.get(ride.driver) ?? 0}
+                reviews={byDriver.get(ride.driver) ?? []}
+                ride={ride}
+                demo={!account || !!room}
+                local={local}
+                back={() => show("Ride details")}
+              />
+            )}
+            {modal === "Negotiate" && ride && (
+              <>
+                <Negotiation
+                  key={selected + "-" + peer}
+                  ride={ride}
+                  talk={talks.find((t) => t.user === peer)}
+                  user={peer}
+                  id={id}
+                  people={people}
+                  back={() => show("Ride details")}
+                  send={(proposal) => act("negotiate", undefined, proposal)}
+                  closed={ride.startedAt || ride.cancelled || submitted(peer)}
+                  initial={topicMode}
+                />
+                {talks.some((t) => t.user === peer) &&
+                  demoSwitch(ride.driver === id ? peer : ride.driver)}
+              </>
+            )}
             {modal === "Ride details" && ride && (
               <>
                 {card(ride, true)}
+                <Terms terms={terms} />
                 <button className="routeNext" onClick={() => show("Route map")}>
                   <MapIcon />
                   {ride.startedAt &&
@@ -1303,7 +1439,7 @@ function App({ local, account, logout, expired, room }) {
                     : "View route on map"}
                   <ArrowRight />
                 </button>
-                {!ride.completedAt && !ride.cancelled && (
+                {!ride.completedAt && !ride.cancelled && !terms.pickup && (
                   <Pickup
                     ride={ride}
                     stop={req?.from || (ride.driver === id ? ride.from : from)}
@@ -1344,13 +1480,38 @@ function App({ local, account, logout, expired, room }) {
                       driver={ride.driver === id}
                       request={req}
                       passengers={passengers}
+                      people={people}
                       act={act}
                     />
                   )}
+                {!!ride.completedAt &&
+                  ride.driver === id &&
+                  !account &&
+                  passengers.map((q) => (
+                    <React.Fragment key={q.user}>
+                      {demoSwitch(q.user)}
+                    </React.Fragment>
+                  ))}
                 {ride.startedAt ? null : ride.cancelled ? (
                   <h3>Ride cancelled</h3>
                 ) : ride.driver === id ? (
                   <>
+                    {talks.some((t) => !submitted(t.user)) && (
+                      <h3>Negotiations</h3>
+                    )}
+                    {talks
+                      .filter((t) => !submitted(t.user))
+                      .map((t) => (
+                        <button
+                          key={t.user}
+                          className="notice"
+                          onClick={() => discuss(t.user, "chat")}
+                        >
+                          {people[t.user].name} ·{" "}
+                          {t.pending ? "Review proposal" : "Open chat"}
+                          <ArrowRight />
+                        </button>
+                      ))}
                     <h3>Seat requests</h3>
                     {!requests.some((q) => q.ride === ride.id) && (
                       <p>No requests yet</p>
@@ -1359,12 +1520,16 @@ function App({ local, account, logout, expired, room }) {
                       (q, j) =>
                         q.ride === ride.id && (
                           <div className="request" key={j}>
-                            <Person p={people[q.user]} />
+                            <Person p={people[q.user]} passenger />
+                            <Terms terms={q.terms} />
                             <p>
                               {q.from} → {q.to}
                             </p>
                             <p>
                               {seats(q.count)} · {q.status}
+                              {q.terms?.price != null
+                                ? " · ₹" + q.count * q.terms.price
+                                : ""}
                             </p>
                             {q.status === "Pending" && (
                               <div className="row">
@@ -1398,8 +1563,7 @@ function App({ local, account, logout, expired, room }) {
                       {req.from} → {req.to}
                     </p>
                     <h3>
-                      {req.status} · {seats(req.count)} · ₹
-                      {req.count * ride.price}
+                      {req.status} · {seats(req.count)} · ₹{req.count * price}
                     </h3>
                     {!account && req.status === "Pending" && (
                       <button
@@ -1432,7 +1596,7 @@ function App({ local, account, logout, expired, room }) {
                       <div>
                         <b>Seats requested</b>
                         <small>
-                          ₹{ride.price} × {qty} = ₹{ride.price * qty}
+                          ₹{price} × {qty} = ₹{price * qty}
                         </small>
                       </div>
                       <button
@@ -1455,38 +1619,63 @@ function App({ local, account, logout, expired, room }) {
                         +
                       </button>
                     </div>
-                    <button
-                      className="primary full"
-                      disabled={!qty || qty > left(ride)}
-                      onClick={() =>
-                        save(
-                          (d) => {
-                            d.requests.push({
-                              ride: ride.id,
-                              user: id,
-                              from,
-                              to,
-                              count: qty,
-                              status: "Pending",
-                            });
-                            d.alerts.unshift({
-                              user: ride.driver,
-                              ride: ride.id,
-                              text:
-                                me.name +
-                                " requested " +
-                                seats(qty) +
-                                " to " +
-                                ride.to,
-                            });
-                          },
-                          "Seat request sent",
-                          false,
-                        )
-                      }
-                    >
-                      Request {seats(qty)} · ₹{qty * ride.price}
-                    </button>
+                    {mineTalk && (
+                      <button
+                        className="notice"
+                        onClick={() => discuss(id, "chat")}
+                      >
+                        <MessageCircle />
+                        {mineTalk.pending
+                          ? "View pending proposal"
+                          : "Open conversation"}
+                        <ArrowRight />
+                      </button>
+                    )}
+                    <div className="bookingActions">
+                      <button
+                        className="border"
+                        onClick={() =>
+                          discuss(id, mineTalk?.pending ? "chat" : "")
+                        }
+                      >
+                        Negotiate
+                      </button>
+                      <button
+                        className="primary full"
+                        disabled={
+                          !!mineTalk?.pending || !qty || qty > left(ride)
+                        }
+                        onClick={() =>
+                          save(
+                            (d) => {
+                              d.requests.push({
+                                ride: ride.id,
+                                user: id,
+                                from,
+                                to,
+                                count: qty,
+                                terms: { ...terms },
+                                status: "Pending",
+                              });
+                              d.alerts.unshift({
+                                user: ride.driver,
+                                ride: ride.id,
+                                text:
+                                  me.name +
+                                  " requested " +
+                                  seats(qty) +
+                                  " to " +
+                                  ride.to,
+                              });
+                            },
+                            "Seat request sent",
+                            false,
+                          )
+                        }
+                      >
+                        Request {seats(qty)} · ₹{qty * price}
+                      </button>
+                    </div>
                   </>
                 ) : (
                   <p>Fully booked</p>
@@ -1613,7 +1802,14 @@ function App({ local, account, logout, expired, room }) {
             )}
             {modal === "My profile" && (
               <>
-                <Person p={me} />
+                <Person p={me} completed={completedByDriver.get(id) ?? 0} />
+                {me.passengerReviewCount > 0 && (
+                  <p>
+                    <Star size={16} /> {me.passengerRating}/5 as a passenger ·{" "}
+                    {me.passengerReviewCount}{" "}
+                    {me.passengerReviewCount === 1 ? "rating" : "ratings"}
+                  </p>
+                )}
                 <p>
                   {room
                     ? "Sample profile · Two-person demo"
